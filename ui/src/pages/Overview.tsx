@@ -93,7 +93,7 @@ export function OverviewPage() {
           value={a ? String(a.current.total) : undefined}
           delta={a ? pctDelta(a.current.total, a.previous.total) : null}
           deltaGood="up"
-          hint={`vs ${previousLabel}`}
+          hint={a ? `contre ${a.previous.total} ${previousLabel}` : undefined}
         />
         <Kpi
           label="Taux de succès"
@@ -392,9 +392,12 @@ function FleetPanel({ devices }: { devices?: Device[] }) {
                     {d.health.batteryLevel} %
                   </span>
                 )}
-                <span className="ml-auto font-mono">
+                <span
+                  className="ml-auto font-mono"
+                  title={cap ? `${used} SMS envoyés la dernière heure, sur ${cap} permis` : `${used} SMS envoyés la dernière heure`}
+                >
                   {used}
-                  {cap ? ` / ${cap}` : ""} · 1 h
+                  {cap ? ` / ${cap}` : ""} SMS en 1 h
                 </span>
               </div>
               {cap ? (

@@ -1,6 +1,6 @@
 import { AlertCircle, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { ApiError } from "../api/client";
+import { explainError } from "@/lib/errors";
 import type { JobStatus } from "../api/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -114,15 +114,17 @@ export function CardHeader({ title, description, actions }: { title: ReactNode; 
 
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null;
-  const message =
-    error instanceof ApiError ? `${error.message} (${error.code})` : error instanceof Error ? error.message : String(error);
+  const { message, detail } = explainError(error);
   return (
     <div
       role="alert"
       className="flex items-start gap-2 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-sm text-destructive"
     >
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 break-words">{message}</span>
+      <div className="min-w-0 break-words">
+        <p>{message}</p>
+        {detail && <p className="mt-0.5 font-mono text-[11px] opacity-75">{detail}</p>}
+      </div>
     </div>
   );
 }

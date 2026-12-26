@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Inbox, Loader2, RefreshCw } from "lucide-react";
+import { Inbox, Loader2, RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -57,7 +57,9 @@ export function HistoryPage() {
   // The open job lives in the URL too, so the overview can link straight to one.
   const selectedId = params.get("job");
   const selected = rows.find((j) => j.jobId === selectedId);
-  const hasFilter = status || deviceId || recipient || from || to;
+  const activeFilters = [status, deviceId, recipient, from, to].filter(Boolean).length;
+  const hasFilter = activeFilters > 0;
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   return (
     <>
@@ -72,32 +74,68 @@ export function HistoryPage() {
         }
       />
 
-      <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <select className="input" value={status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Statut">
-          <option value="">Tous les statuts</option>
-          {JOB_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
-        <select className="input" value={deviceId} onChange={(e) => setFilter("deviceId", e.target.value)} aria-label="Appareil">
-          <option value="">Tous les appareils</option>
-          {devices.data?.devices.map((d) => (
-            <option key={d.deviceId} value={d.deviceId}>
-              {d.label || shortId(d.deviceId)}
-            </option>
-          ))}
-        </select>
-        <input
-          className="input font-mono"
-          placeholder="Numéro ou préfixe (+237…)"
-          value={recipient}
-          onChange={(e) => setFilter("recipient", e.target.value.trim())}
-          aria-label="Destinataire"
-        />
-        <input type="datetime-local" className="input" value={from} onChange={(e) => setFilter("from", e.target.value)} aria-label="Depuis" title="Depuis" />
-        <input type="datetime-local" className="input" value={to} onChange={(e) => setFilter("to", e.target.value)} aria-label="Jusqu'à" title="Jusqu'à" />
+      {/* On a phone the five filters would push the list off screen: they fold behind one button. */}
+      <button
+        type="button"
+        className="btn-secondary mb-3 w-full sm:hidden"
+        aria-expanded={filtersOpen}
+        aria-controls="history-filters"
+        onClick={() => setFiltersOpen((o) => !o)}
+      >
+        <SlidersHorizontal className="size-4" aria-hidden />
+        Filtres{activeFilters > 0 ? ` (${activeFilters})` : ""}
+      </button>
+
+      <div id="history-filters" className={cn("card mb-4 p-4", filtersOpen ? "block" : "hidden sm:block")}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <FilterField label="Statut" htmlFor="f-status">
+            <select id="f-status" className="input" value={status} onChange={(e) => setFilter("status", e.target.value)}>
+              <option value="">Tous les statuts</option>
+              {JOB_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </FilterField>
+          <FilterField label="Appareil" htmlFor="f-device">
+            <select id="f-device" className="input" value={deviceId} onChange={(e) => setFilter("deviceId", e.target.value)}>
+              <option value="">Tous les appareils</option>
+              {devices.data?.devices.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label || shortId(d.deviceId)}
+                </option>
+              ))}
+            </select>
+          </FilterField>
+          <FilterField label="Destinataire" htmlFor="f-recipient">
+            <input
+              id="f-recipient"
+              className="input font-mono"
+              placeholder="+226…"
+              inputMode="tel"
+              value={recipient}
+              onChange={(e) => setFilter("recipient", e.target.value.trim())}
+            />
+          </FilterField>
+          <FilterField label="Depuis" htmlFor="f-from">
+            <input id="f-from" type="datetime-local" className="input" value={from} max={to || undefined} onChange={(e) => setFilter("from", e.target.value)} />
+          </FilterField>
+          <FilterField label="Jusqu'à" htmlFor="f-to">
+            <input id="f-to" type="datetime-local" className="input" value={to} min={from || undefined} onChange={(e) => setFilter("to", e.target.value)} />
+          </FilterField>
+        </div>
+        {hasFilter && (
+          <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3 text-xs text-muted-foreground">
+            <span>
+              {activeFilters} filtre{activeFilters > 1 ? "s" : ""} actif{activeFilters > 1 ? "s" : ""}
+            </span>
+            <button type="button" className="btn-ghost" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+              <X className="size-3.5" aria-hidden />
+              Effacer les filtres
+            </button>
+          </div>
+        )}
       </div>
 
       <ErrorNote error={jobs.error} />
@@ -316,6 +354,18 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5">{children}</dd>
+    </div>
+  );
+}
+
+/** A filter with its name above it: a placeholder alone vanishes as soon as a value is chosen. */
+function FilterField({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <label htmlFor={htmlFor} className="eyebrow mb-1.5 block">
+        {label}
+      </label>
+      {children}
     </div>
   );
 }

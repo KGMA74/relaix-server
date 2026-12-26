@@ -197,7 +197,7 @@ function DeviceCard({ device: d }: { device: Device }) {
               {h.signalStrength}/4 <SignalBars level={h.signalStrength} />
             </span>
           </Metric>
-          <Metric icon={<Send aria-hidden />} label="Envoyés · 1 h">
+          <Metric icon={<Send aria-hidden />} label="Envoyés en 1 h">
             <span className={cn(atCap(d) && "text-warning")}>
               {usedHour}
               {limits?.perHour ? <span className="text-sm font-normal text-muted-foreground"> / {limits.perHour}</span> : null}
@@ -227,16 +227,20 @@ function DeviceCard({ device: d }: { device: Device }) {
               return (
                 <div key={sim.subscriptionId} className="flex items-center gap-3 border-b px-3 py-2.5 text-sm last:border-0">
                   <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium">SIM {sim.slotIndex + 1}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {sim.carrier || sim.displayName || "Opérateur inconnu"}
-                    {sim.phoneNumber && <span className="ml-2 font-mono text-muted-foreground">{sim.phoneNumber}</span>}
-                    {sim.isDefaultSms && <span className="ml-2 font-mono text-[11px] text-muted-foreground uppercase">par défaut</span>}
-                    {simPolicy?.disabled && <span className="ml-2 text-xs text-muted-foreground">désactivée</span>}
+                  {/* Carrier first, then the number: on a narrow card they stack instead of cutting the number off. */}
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                    <span className="truncate">{sim.carrier || sim.displayName || "Opérateur inconnu"}</span>
+                    {sim.phoneNumber && <span className="font-mono text-muted-foreground">{sim.phoneNumber}</span>}
+                    {sim.isDefaultSms && <span className="font-mono text-[11px] text-muted-foreground uppercase">par défaut</span>}
+                    {simPolicy?.disabled && <span className="text-xs text-muted-foreground">désactivée</span>}
                   </span>
                   <SignalBars level={sim.signalStrength} />
-                  <span className="w-20 text-right text-xs text-muted-foreground tabular-nums">
+                  <span
+                    className="shrink-0 text-right text-xs text-muted-foreground tabular-nums"
+                    title={cap ? `${used} SMS envoyés la dernière heure, sur ${cap} permis` : `${used} SMS envoyés la dernière heure`}
+                  >
                     {used}
-                    {cap ? `/${cap}` : ""} · 1 h
+                    {cap ? ` / ${cap}` : ""} en 1 h
                   </span>
                   <span
                     className={cn("size-2", sim.simReady ? "bg-success" : "bg-muted-foreground/30")}
@@ -316,10 +320,11 @@ function DeviceCard({ device: d }: { device: Device }) {
 
 function Metric({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="border-r px-5 py-3 last:border-r-0">
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
+    <div className="min-w-0 border-r px-3 py-3 last:border-r-0 sm:px-5">
+      {/* The label may wrap: "Signal · LTE" cut to "Signal · L…" says less than two lines. */}
+      <div className="flex items-start gap-1.5 text-xs leading-tight text-muted-foreground [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0">
         {icon}
-        <span className="truncate">{label}</span>
+        <span>{label}</span>
       </div>
       <div className="mt-1 text-lg font-semibold tabular-nums">{children}</div>
     </div>

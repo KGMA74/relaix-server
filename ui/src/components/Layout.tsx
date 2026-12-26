@@ -300,8 +300,9 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
 
       <SidebarInset className="min-h-0 overflow-hidden">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
-          <SidebarTrigger className="-ml-1" title="Réduire / déplier (Ctrl+B)" />
-          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+          {/* On a phone the tab bar's "Menu" opens the same drawer: one way in is enough. */}
+          <SidebarTrigger className="-ml-1 hidden md:inline-flex" title="Réduire / déplier (Ctrl+B)" />
+          <Separator orientation="vertical" className="mr-1 hidden data-[orientation=vertical]:h-4 md:block" />
           <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-2 text-[13px]">
             {currentGroup && (
               <>
