@@ -248,6 +248,13 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// The route lets either permission through, since it cannot tell the kind
+	// from the path; the job can. A key that only runs USSD codes cancels
+	// USSD codes, and one that only sends SMS cancels SMS.
+	if need := cancelScope(owned.Kind); !principal(r).Can(need) {
+		writeError(w, http.StatusForbidden, "insufficient_scope", "this key does not have the "+need+" permission")
+		return
+	}
 
 	err := s.store.Jobs().Cancel(ctx, id, "cancelled via api")
 	switch {
@@ -275,6 +282,15 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toJobResponse(job))
+}
+
+// cancelScope is the permission that cancels a job of this kind: the one
+// that would have created it.
+func cancelScope(kind store.JobKind) string {
+	if kind == store.KindUSSD {
+		return ScopeUSSDRun
+	}
+	return ScopeSMSSend
 }
 
 // apiError carries a validation failure back to the handler.
