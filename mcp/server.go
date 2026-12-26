@@ -465,12 +465,19 @@ func (l *limiter) allow(ip string, now time.Time) bool {
 	return l.counts[ip] <= l.max
 }
 
-// clientIP is the first X-Forwarded-For address — the gateway runs behind an
-// ingress — or the connection's.
+// clientIP is the address the ingress in front of the gateway saw: the last
+// X-Forwarded-For entry, the one it appended, or the connection's without
+// one. Not the first: that one is whatever the client wrote, and a limiter
+// keyed on it is a limiter anyone can step around by changing the header.
 func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		return strings.TrimSpace(first)
+	if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+		last := xff[len(xff)-1]
+		if i := strings.LastIndexByte(last, ','); i >= 0 {
+			last = last[i+1:]
+		}
+		if last = strings.TrimSpace(last); last != "" {
+			return last
+		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

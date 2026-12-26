@@ -493,3 +493,27 @@ func TestOAuthDeny(t *testing.T) {
 		t.Fatalf("foreign client: %d", rec.Code)
 	}
 }
+
+// The limiter's address is the one the ingress appended, not one the client
+// wrote at the front of the header.
+func TestClientIPIsTheLastForwardedAddress(t *testing.T) {
+	for _, c := range []struct {
+		headers []string
+		want    string
+	}{
+		{nil, "192.0.2.1"},
+		{[]string{"203.0.113.9"}, "203.0.113.9"},
+		{[]string{"1.2.3.4, 203.0.113.9"}, "203.0.113.9"},
+		{[]string{"1.2.3.4", "5.6.7.8, 203.0.113.9"}, "203.0.113.9"},
+		{[]string{" "}, "192.0.2.1"},
+	} {
+		r := httptest.NewRequest("POST", "/oauth/authorize", nil)
+		r.RemoteAddr = "192.0.2.1:4242"
+		for _, h := range c.headers {
+			r.Header.Add("X-Forwarded-For", h)
+		}
+		if got := clientIP(r); got != c.want {
+			t.Errorf("X-Forwarded-For %q: clientIP = %q, want %q", c.headers, got, c.want)
+		}
+	}
+}
