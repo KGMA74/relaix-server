@@ -791,3 +791,53 @@ func TestDisablingMidStreamIsPermissionDeniedNotBadToken(t *testing.T) {
 		t.Fatal("re-enabled device could not connect with its token")
 	}
 }
+
+// Five SMS failures in a row set the phone aside; USSD failures, which are as
+// often a wrong code as a phone in trouble, do not count.
+func TestFailedSMSResultsSetThePhoneAside(t *testing.T) {
+	for _, tc := range []struct {
+		kind      store.JobKind
+		wantAside bool
+	}{
+		{store.KindSMS, true},
+		{store.KindUSSD, false},
+	} {
+		t.Run(string(tc.kind), func(t *testing.T) {
+			h := newHarness(t)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			var ids []string
+			for range 5 {
+				job := h.store.SeedJob(&store.Job{
+					Kind: tc.kind, Recipient: "+1", Body: "x", Mode: store.ModeQueued,
+					Status: store.JobAssigned, AssignedDeviceID: &h.device.ID,
+				})
+				ids = append(ids, job.ID.String())
+			}
+			stream, _ := h.connect(t, ctx, deviceToken, ids...)
+			for _, id := range ids {
+				err := stream.Send(&v1.DeviceMessage{
+					MessageId:   uuid.NewString(),
+					DeviceToken: deviceToken,
+					Payload: &v1.DeviceMessage_JobResult{JobResult: &v1.JobResult{
+						JobId: id, Status: v1.JobStatus_JOB_STATUS_FAILED, ErrorCode: "generic_failure",
+					}},
+				})
+				if err != nil {
+					t.Fatalf("send result: %v", err)
+				}
+			}
+			last, _ := uuid.Parse(ids[len(ids)-1])
+			waitFor(t, func() bool { return h.store.JobByID(last).Status == store.JobFailed }, "results were not recorded")
+
+			waitFor(t, func() bool {
+				d, err := h.hub.Get(ctx, h.device.ID)
+				if err != nil {
+					return false
+				}
+				return (d.Circuit.State == hub.CircuitOpen) == tc.wantAside
+			}, "breaker state")
+		})
+	}
+}

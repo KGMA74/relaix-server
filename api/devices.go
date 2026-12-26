@@ -161,6 +161,28 @@ type deviceResponse struct {
 	Usage      usageResponse `json:"usage"`
 	LastSeenAt *string       `json:"lastSeenAt,omitempty"`
 	CreatedAt  string        `json:"createdAt"`
+	// Circuit is present while the device is set aside after failures in a
+	// row (state "open", until a time) or on trial with one job at a time
+	// (state "trial"). Absent for a device in the rotation.
+	Circuit *circuitResponse `json:"circuit,omitempty"`
+}
+
+type circuitResponse struct {
+	State    string  `json:"state"`
+	Failures int     `json:"failures"`
+	Until    *string `json:"until,omitempty"`
+}
+
+func toCircuitResponse(c hub.Circuit) *circuitResponse {
+	if c.State == "" || c.State == hub.CircuitClosed {
+		return nil
+	}
+	r := &circuitResponse{State: string(c.State), Failures: c.Failures}
+	if !c.Until.IsZero() {
+		until := c.Until.UTC().Format(time.RFC3339)
+		r.Until = &until
+	}
+	return r
 }
 
 type usageResponse struct {
@@ -332,6 +354,7 @@ func (s *Server) handleListDevices(w http.ResponseWriter, r *http.Request) {
 		if online {
 			at := conn.LastSeenAt.UTC().Format(time.RFC3339)
 			resp.LastSeenAt = &at
+			resp.Circuit = toCircuitResponse(conn.Circuit)
 		} else if d.LastSeenAt != nil {
 			at := d.LastSeenAt.UTC().Format(time.RFC3339)
 			resp.LastSeenAt = &at

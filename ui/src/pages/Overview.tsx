@@ -187,6 +187,8 @@ function HealthBanner({ devices, queued }: { devices: Device[]; queued: number }
   const enabled = devices.filter((d) => d.enabled);
   const ready = enabled.filter((d) => d.ready);
   const offline = enabled.filter((d) => !d.connected);
+  const connected = enabled.filter((d) => d.connected);
+  const aside = connected.filter((d) => d.circuit?.state === "open");
   const lowBattery = enabled.filter((d) => d.connected && d.health && d.health.batteryLevel < 15 && !d.health.isCharging);
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
   const waiting = queued > 0 ? `${plural(queued, "message")} en attente` : "file vide";
@@ -198,11 +200,24 @@ function HealthBanner({ devices, queued }: { devices: Device[]; queued: number }
     level = "bad";
     title = "Aucun téléphone dans la flotte";
     detail = "Ajoutez-en un pour envoyer : les messages attendent jusque-là.";
-  } else if (ready.length === 0) {
+  } else if (ready.length === 0 && connected.length === 0) {
     const last = [...enabled].filter((d) => d.lastSeenAt).sort((a, b) => (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? ""))[0];
     level = "bad";
     title = "Aucun appareil en ligne";
     detail = waiting + (last ? ` · ${last.label || "un téléphone"} vu ${formatRelative(last.lastSeenAt)}` : "");
+  } else if (ready.length === 0) {
+    // Connected yet none ready: say why, rather than calling them offline.
+    level = "bad";
+    title = "Aucun appareil prêt";
+    detail =
+      waiting +
+      (aside.length > 0
+        ? ` · ${plural(aside.length, "appareil")} mis à l'écart après des SMS en échec`
+        : ` · ${plural(connected.length, "appareil")} connecté${connected.length > 1 ? "s" : ""}, sans pouvoir envoyer`);
+  } else if (aside.length > 0) {
+    level = "warn";
+    title = `${plural(aside.length, "appareil")} mis à l'écart`;
+    detail = `après des SMS en échec de suite — les envois passent par les autres · ${waiting}`;
   } else if (offline.length > 0) {
     level = "warn";
     title = `${plural(offline.length, "appareil")} hors ligne`;
@@ -385,7 +400,17 @@ function FleetPanel({ devices }: { devices?: Device[] }) {
                 {d.health && <SignalBars level={d.health.signalStrength} />}
               </div>
               <div className="mt-1.5 flex items-center gap-3 pl-4 text-xs text-muted-foreground">
-                <span>{d.ready ? "Prêt" : d.connected ? "Connecté, pas prêt" : `Vu ${formatRelative(d.lastSeenAt)}`}</span>
+                <span>
+                  {d.circuit?.state === "open"
+                    ? "Mis à l'écart après des échecs"
+                    : d.circuit?.state === "trial" && d.connected
+                      ? "À l'essai"
+                      : d.ready
+                        ? "Prêt"
+                        : d.connected
+                          ? "Connecté, pas prêt"
+                          : `Vu ${formatRelative(d.lastSeenAt)}`}
+                </span>
                 {d.health && (
                   <span className="inline-flex items-center gap-1">
                     {d.health.isCharging ? <BatteryCharging className="size-3.5" aria-hidden /> : <BatteryMedium className="size-3.5" aria-hidden />}

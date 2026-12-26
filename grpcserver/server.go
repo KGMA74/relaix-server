@@ -35,6 +35,7 @@ type Hub interface {
 	Unregister(ctx context.Context, deviceID, regID uuid.UUID, reason string) error
 	Heartbeat(ctx context.Context, deviceID, regID uuid.UUID, health *store.DeviceHealth) error
 	Send(ctx context.Context, deviceID uuid.UUID, msg *v1.ServerMessage) error
+	ReportOutcome(ctx context.Context, deviceID uuid.UUID, o hub.Outcome) error
 }
 
 // Options configures the server.
@@ -449,20 +450,36 @@ func (s *Server) onLeave(ctx context.Context, device *store.Device, leave *v1.Le
 // A job stays assigned to its device once terminal, so a late DELIVERED after
 // SENT still passes. One that was released and is pending again does not:
 // the device it was taken back from no longer speaks for it.
-func (s *Server) heldBy(ctx context.Context, jobID uuid.UUID, device *store.Device, log *slog.Logger) bool {
+func (s *Server) heldBy(ctx context.Context, jobID uuid.UUID, device *store.Device, log *slog.Logger) (*store.Job, bool) {
 	job, err := s.store.Jobs().Get(ctx, jobID)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		log.Warn("job report for an unknown job; ignored", "job_id", jobID)
-		return false
+		return nil, false
 	case err != nil:
 		log.Warn("could not read the job a device reported on", "job_id", jobID, "err", err)
-		return false
+		return nil, false
 	case job.AssignedDeviceID == nil || *job.AssignedDeviceID != device.ID:
 		log.Warn("job report from a device that does not hold the job; ignored", "job_id", jobID)
-		return false
+		return nil, false
 	}
-	return true
+	return job, true
+}
+
+// reportOutcome tells the hub's breaker what a finished job says about the
+// phone. Only an SMS that failed counts against it: a USSD code that fails is
+// as often a wrong code or a menu that changed as a phone in trouble.
+func (s *Server) reportOutcome(ctx context.Context, device *store.Device, kind store.JobKind, status store.JobStatus, log *slog.Logger) {
+	outcome := hub.OutcomeNeutral
+	switch {
+	case status == store.JobSent || status == store.JobDelivered:
+		outcome = hub.OutcomeSuccess
+	case status == store.JobFailed && kind != store.KindUSSD:
+		outcome = hub.OutcomeFailure
+	}
+	if err := s.hub.ReportOutcome(ctx, device.ID, outcome); err != nil {
+		log.Warn("could not report a job outcome to the hub", "err", err)
+	}
 }
 
 func (s *Server) onJobAck(ctx context.Context, device *store.Device, ack *v1.JobAck, log *slog.Logger) {
@@ -471,7 +488,7 @@ func (s *Server) onJobAck(ctx context.Context, device *store.Device, ack *v1.Job
 		log.Warn("job ack with unparseable id", "job_id", ack.GetJobId())
 		return
 	}
-	if !s.heldBy(ctx, jobID, device, log) {
+	if _, held := s.heldBy(ctx, jobID, device, log); !held {
 		return
 	}
 
@@ -481,6 +498,12 @@ func (s *Server) onJobAck(ctx context.Context, device *store.Device, ack *v1.Job
 	}
 
 	reason := "device refused: " + ack.GetReason()
+
+	// A refusal says nothing about whether the phone can send, but it does end
+	// a trial job: a half-open phone must not keep its slot for it.
+	if err := s.hub.ReportOutcome(ctx, device.ID, hub.OutcomeNeutral); err != nil {
+		log.Warn("could not report a refusal to the hub", "err", err)
+	}
 
 	// A refusal the agent calls permanent will repeat identically on every
 	// retry — a SIM this handset does not have does not appear by waiting.
@@ -519,7 +542,8 @@ func (s *Server) onJobResult(ctx context.Context, device *store.Device, res *v1.
 		log.Warn("job result with unparseable id", "job_id", res.GetJobId())
 		return
 	}
-	if !s.heldBy(ctx, jobID, device, log) {
+	job, held := s.heldBy(ctx, jobID, device, log)
+	if !held {
 		return
 	}
 
@@ -547,6 +571,7 @@ func (s *Server) onJobResult(ctx context.Context, device *store.Device, res *v1.
 		log.Warn("could not record job result", "job_id", jobID, "err", err)
 		return
 	}
+	s.reportOutcome(ctx, device, job.Kind, result.Status, log)
 	s.event(ctx, jobID, result.Status, &device.ID, res.GetErrorMessage())
 }
 

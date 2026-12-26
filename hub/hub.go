@@ -73,6 +73,9 @@ type DeviceState struct {
 	// Busy is set once a send found the outbound buffer full. It clears on the
 	// next heartbeat, which is itself evidence the agent is reading again.
 	Busy bool
+	// Circuit is the device's failure breaker (see breaker.go). Closed for a
+	// device in the rotation.
+	Circuit Circuit
 }
 
 // Options configures a Hub. The zero value is usable; each field falls back to
@@ -95,6 +98,19 @@ type Options struct {
 	// Default 15.
 	MinBattery int
 
+	// BreakerThreshold is how many failed jobs in a row set a device aside
+	// (see breaker.go). Default 5; negative turns the breaker off.
+	BreakerThreshold int
+
+	// BreakerCooldown is how long a device first stays aside. Each failed
+	// trial doubles it, up to BreakerMaxCooldown. Defaults 1 min and 30 min.
+	BreakerCooldown    time.Duration
+	BreakerMaxCooldown time.Duration
+
+	// BreakerTrialTimeout frees a half-open device's trial slot when the trial
+	// job's outcome never comes back. Default 2 min.
+	BreakerTrialTimeout time.Duration
+
 	// Now is the clock, injectable so tests need not sleep. Defaults to
 	// time.Now.
 	Now func() time.Time
@@ -111,6 +127,18 @@ func (o *Options) withDefaults() {
 	}
 	if o.MinBattery <= 0 {
 		o.MinBattery = 15
+	}
+	if o.BreakerThreshold == 0 {
+		o.BreakerThreshold = 5
+	}
+	if o.BreakerCooldown <= 0 {
+		o.BreakerCooldown = time.Minute
+	}
+	if o.BreakerMaxCooldown < o.BreakerCooldown {
+		o.BreakerMaxCooldown = max(30*time.Minute, o.BreakerCooldown)
+	}
+	if o.BreakerTrialTimeout <= 0 {
+		o.BreakerTrialTimeout = 2 * time.Minute
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -147,11 +175,25 @@ func (e *entry) snapshot() DeviceState {
 	return s
 }
 
+// snapshot copies an entry with its breaker. Called only from the Run goroutine.
+func (h *Hub) snapshot(e *entry) DeviceState {
+	s := e.snapshot()
+	if b := h.breakers[e.deviceID]; b != nil {
+		s.Circuit = b.snapshot(h.opts.BreakerThreshold, h.opts.Now())
+	} else {
+		s.Circuit = Circuit{State: CircuitClosed}
+	}
+	return s
+}
+
 // Hub is the device registry. Create it with New and drive it with Run.
 type Hub struct {
 	opts    Options
 	cmds    chan func(map[uuid.UUID]*entry)
 	stopped chan struct{}
+	// breakers is owned by the Run goroutine, like the device map, and touched
+	// only from commands. Keyed by device, it outlives connections.
+	breakers map[uuid.UUID]*breaker
 }
 
 // New creates a Hub. It does nothing until Run is called.
@@ -162,8 +204,9 @@ func New(opts Options) *Hub {
 		// Unbuffered: a command is handed over only when the loop is ready for
 		// it, so a backed-up hub applies backpressure to its callers instead of
 		// hiding a growing queue.
-		cmds:    make(chan func(map[uuid.UUID]*entry)),
-		stopped: make(chan struct{}),
+		cmds:     make(chan func(map[uuid.UUID]*entry)),
+		stopped:  make(chan struct{}),
+		breakers: make(map[uuid.UUID]*breaker),
 	}
 }
 
@@ -315,6 +358,7 @@ func (h *Hub) Heartbeat(ctx context.Context, deviceID, regID uuid.UUID, health *
 // the scheduler can pick someone else on this tick instead of stalling every
 // other hub operation behind one unresponsive phone.
 func (h *Hub) SendJob(ctx context.Context, deviceID uuid.UUID, msg *v1.ServerMessage) error {
+	now := h.opts.Now()
 	var sendErr error
 	err := h.do(ctx, func(devices map[uuid.UUID]*entry) {
 		e, ok := devices[deviceID]
@@ -324,6 +368,10 @@ func (h *Hub) SendJob(ctx context.Context, deviceID uuid.UUID, msg *v1.ServerMes
 		}
 		select {
 		case e.out <- msg:
+			// A half-open device has just been handed its one trial job.
+			if b := h.breakers[deviceID]; b != nil && b.state(h.opts.BreakerThreshold, now) == CircuitTrial {
+				b.trialSince = now
+			}
 		default:
 			e.busy = true
 			sendErr = ErrDeviceBusy
@@ -372,7 +420,7 @@ func (h *Hub) Get(ctx context.Context, deviceID uuid.UUID) (DeviceState, error) 
 		if !ok {
 			return
 		}
-		state, found = e.snapshot(), true
+		state, found = h.snapshot(e), true
 	})
 	if err != nil {
 		return DeviceState{}, err
@@ -390,7 +438,7 @@ func (h *Hub) ListConnected(ctx context.Context) ([]DeviceState, error) {
 	err := h.do(ctx, func(devices map[uuid.UUID]*entry) {
 		out = make([]DeviceState, 0, len(devices))
 		for _, e := range devices {
-			out = append(out, e.snapshot())
+			out = append(out, h.snapshot(e))
 		}
 	})
 	return out, err
@@ -408,7 +456,7 @@ func (h *Hub) ListReady(ctx context.Context) ([]DeviceState, error) {
 		out = make([]DeviceState, 0, len(devices))
 		for _, e := range devices {
 			if h.ready(e, now) {
-				out = append(out, e.snapshot())
+				out = append(out, h.snapshot(e))
 			}
 		}
 	})
@@ -418,6 +466,9 @@ func (h *Hub) ListReady(ctx context.Context) ([]DeviceState, error) {
 // ready judges one entry. Called only from the Run goroutine.
 func (h *Hub) ready(e *entry, now time.Time) bool {
 	if e.busy {
+		return false
+	}
+	if b := h.breakers[e.deviceID]; b != nil && !b.allows(h.opts.BreakerThreshold, h.opts.BreakerTrialTimeout, now) {
 		return false
 	}
 	if now.Sub(e.lastSeenAt) > h.opts.HeartbeatTTL {

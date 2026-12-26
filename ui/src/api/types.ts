@@ -143,6 +143,12 @@ export interface Device {
   usage: Usage;
   /** What the agent can do beyond SMS: "ussd", "ussd_menu", "inbound_sms". */
   capabilities: string[];
+  /**
+   * Present while the gateway keeps the phone out of the rotation after SMS
+   * failures in a row ("open", until a time), or tries it one job at a time
+   * ("trial"). Absent for a phone in the rotation.
+   */
+  circuit?: { state: "open" | "trial"; failures: number; until?: string };
 }
 
 export interface UsageCount {

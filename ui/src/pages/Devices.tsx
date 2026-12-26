@@ -129,7 +129,11 @@ function DeviceCard({ device: d }: { device: Device }) {
   const h = d.health;
   const state: { tone: Tone; label: string } = !d.enabled
     ? { tone: "neutral", label: "Désactivé" }
-    : d.ready
+    : d.circuit?.state === "open"
+      ? { tone: "danger", label: "Mis à l'écart" }
+      : d.circuit?.state === "trial" && d.connected
+        ? { tone: "warning", label: "À l'essai" }
+        : d.ready
       ? { tone: "success", label: "Prêt à envoyer" }
       : d.connected
         ? { tone: "warning", label: "Connecté, pas prêt" }
@@ -173,6 +177,8 @@ function DeviceCard({ device: d }: { device: Device }) {
           {d.enabled && atCap(d) && <Pill tone="warning">Plafond atteint</Pill>}
         </div>
       </div>
+
+      {d.enabled && d.circuit && <CircuitNote circuit={d.circuit} />}
 
       {!d.enabled && (
         <div className="mx-5 mb-4 flex items-center gap-3 rounded-md border border-dashed bg-muted/40 px-3 py-2 text-sm">
@@ -316,6 +322,36 @@ function DeviceCard({ device: d }: { device: Device }) {
       )}
     </article>
   );
+}
+
+/**
+ * Why a phone that looks healthy takes no job: its last SMS failed one after
+ * another, so the gateway set it aside, and will try it again on its own.
+ */
+function CircuitNote({ circuit }: { circuit: NonNullable<Device["circuit"]> }) {
+  const open = circuit.state === "open";
+  return (
+    <div
+      className={cn(
+        "mx-5 mb-4 rounded-md border px-3 py-2 text-sm",
+        open ? "border-danger-line bg-danger-soft" : "border-warning-line bg-warning-soft",
+      )}
+    >
+      <p className={cn("font-medium", open ? "text-destructive" : "text-warning")}>
+        {circuit.failures} SMS en échec de suite
+      </p>
+      <p className="mt-0.5 text-muted-foreground">
+        {open
+          ? `Il ne reçoit plus d'envoi pour l'instant. Nouvel essai ${circuit.until ? `à ${formatClock(circuit.until)}` : "bientôt"}, avec un seul SMS.`
+          : "Il reçoit un SMS à la fois : le premier qui passe le remet dans la rotation."}{" "}
+        Vérifiez son crédit et son réseau.
+      </p>
+    </div>
+  );
+}
+
+function formatClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 
 function Metric({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
