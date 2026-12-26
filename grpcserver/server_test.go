@@ -386,6 +386,58 @@ func TestDuplicateAndLateResultsAreHandled(t *testing.T) {
 	}
 }
 
+// A phone speaks only for the jobs it was handed: a result or a refusal for
+// another phone's job, or for one waiting to be placed, changes nothing.
+func TestReportsOnJobsTheDeviceDoesNotHoldAreIgnored(t *testing.T) {
+	h := newHarness(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	other := uuid.New()
+	elsewhere := h.store.SeedJob(&store.Job{
+		Recipient: "+1", Body: "another phone's", Mode: store.ModeQueued,
+		Status: store.JobAssigned, AssignedDeviceID: &other,
+	})
+	waiting := h.store.SeedJob(&store.Job{
+		Recipient: "+1", Body: "not placed yet", Mode: store.ModeQueued,
+		Status: store.JobPending,
+	})
+	mine := h.store.SeedJob(&store.Job{
+		Recipient: "+1", Body: "mine", Mode: store.ModeQueued,
+		Status: store.JobAssigned, AssignedDeviceID: &h.device.ID,
+	})
+
+	stream, _ := h.connect(t, ctx, deviceToken, mine.ID.String())
+	send := func(payload *v1.DeviceMessage) {
+		t.Helper()
+		payload.MessageId, payload.DeviceToken = uuid.NewString(), deviceToken
+		if err := stream.Send(payload); err != nil {
+			t.Fatalf("send: %v", err)
+		}
+	}
+	for _, j := range []*store.Job{elsewhere, waiting} {
+		send(&v1.DeviceMessage{Payload: &v1.DeviceMessage_JobResult{JobResult: &v1.JobResult{
+			JobId: j.ID.String(), Status: v1.JobStatus_JOB_STATUS_SENT, Responses: []string{"forged"},
+		}}})
+		send(&v1.DeviceMessage{Payload: &v1.DeviceMessage_JobAck{JobAck: &v1.JobAck{
+			JobId: j.ID.String(), Accepted: false, Permanent: true, Reason: "forged",
+		}}})
+	}
+	// Messages are handled in order: once this one lands, the others have
+	// been seen.
+	send(&v1.DeviceMessage{Payload: &v1.DeviceMessage_JobResult{JobResult: &v1.JobResult{
+		JobId: mine.ID.String(), Status: v1.JobStatus_JOB_STATUS_SENT,
+	}}})
+	waitFor(t, func() bool { return h.store.JobByID(mine.ID).Status == store.JobSent }, "the device's own result was lost")
+
+	if got := h.store.JobByID(elsewhere.ID); got.Status != store.JobAssigned || len(got.Responses) > 0 {
+		t.Errorf("another phone's job = %s %v, want it still assigned and untouched", got.Status, got.Responses)
+	}
+	if got := h.store.JobByID(waiting.ID); got.Status != store.JobPending {
+		t.Errorf("a job waiting to be placed = %s, want it still pending", got.Status)
+	}
+}
+
 // Reconnect reconciliation: the database's view and the agent's must be
 // reconciled, not assumed.
 func TestReconcileReleasesForgottenJobsAndReportsStale(t *testing.T) {

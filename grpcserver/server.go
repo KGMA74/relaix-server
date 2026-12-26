@@ -440,10 +440,38 @@ func (s *Server) onLeave(ctx context.Context, device *store.Device, leave *v1.Le
 	return nil
 }
 
+// heldBy reports whether the job was handed to this device, the only one
+// whose acks and results may move it. Job ids are not secret to every phone
+// — a fleet shared by several accounts carries one account's messages on
+// another's phones — and without this a phone could fail, release or fill in
+// the answer of a job it never held, another account's included.
+//
+// A job stays assigned to its device once terminal, so a late DELIVERED after
+// SENT still passes. One that was released and is pending again does not:
+// the device it was taken back from no longer speaks for it.
+func (s *Server) heldBy(ctx context.Context, jobID uuid.UUID, device *store.Device, log *slog.Logger) bool {
+	job, err := s.store.Jobs().Get(ctx, jobID)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		log.Warn("job report for an unknown job; ignored", "job_id", jobID)
+		return false
+	case err != nil:
+		log.Warn("could not read the job a device reported on", "job_id", jobID, "err", err)
+		return false
+	case job.AssignedDeviceID == nil || *job.AssignedDeviceID != device.ID:
+		log.Warn("job report from a device that does not hold the job; ignored", "job_id", jobID)
+		return false
+	}
+	return true
+}
+
 func (s *Server) onJobAck(ctx context.Context, device *store.Device, ack *v1.JobAck, log *slog.Logger) {
 	jobID, err := uuid.Parse(ack.GetJobId())
 	if err != nil {
 		log.Warn("job ack with unparseable id", "job_id", ack.GetJobId())
+		return
+	}
+	if !s.heldBy(ctx, jobID, device, log) {
 		return
 	}
 
@@ -489,6 +517,9 @@ func (s *Server) onJobResult(ctx context.Context, device *store.Device, res *v1.
 	jobID, err := uuid.Parse(res.GetJobId())
 	if err != nil {
 		log.Warn("job result with unparseable id", "job_id", res.GetJobId())
+		return
+	}
+	if !s.heldBy(ctx, jobID, device, log) {
 		return
 	}
 
