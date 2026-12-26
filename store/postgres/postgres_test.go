@@ -49,10 +49,13 @@ func TestPostgresConformance(t *testing.T) {
 
 // truncate empties every table between subtests. The conformance suite assumes
 // it starts from nothing, and CASCADE is needed because job_events references
-// jobs.
+// jobs. Every account but the default one goes too, which the migrations
+// create: without that, a second run on the same database finds the first
+// run's accounts and the account listing no longer starts from nothing.
 func truncate(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	const q = `TRUNCATE job_events, jobs, enrollment_tokens, devices RESTART IDENTITY CASCADE`
+	q := `TRUNCATE automation_runs, inbound_messages, job_events, jobs, enrollment_tokens, devices RESTART IDENTITY CASCADE;
+		DELETE FROM accounts WHERE id <> '` + store.DefaultAccountID.String() + `'`
 	if _, err := pool.Exec(context.Background(), q); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
