@@ -965,3 +965,25 @@ func TestBatchSendSharesTheSchedule(t *testing.T) {
 		}
 	}
 }
+
+// A body over the limit keeps its 400 invalid_json, with a message a person
+// can act on rather than Go's own.
+func TestTooLargeBodySaysSo(t *testing.T) {
+	h := newHarness(t, Options{APIKey: testAPIKey, MaxBodyBytes: 128})
+	for _, path := range []string{"/send", "/ussd"} {
+		rec := h.do(t, http.MethodPost, path, `{"body":"`+strings.Repeat("a", 500)+`"}`)
+		got := decode[errorBody](t, rec)
+		if rec.Code != http.StatusBadRequest || got.Error.Code != "invalid_json" || got.Error.Message != "the request body is larger than 128 bytes" {
+			t.Errorf("%s: %d %+v", path, rec.Code, got.Error)
+		}
+	}
+
+	dev := h.store.SeedDevice(&store.Device{Enabled: true})
+	rec := h.do(t, http.MethodPatch, "/devices/"+dev.ID.String(), `{"enabled":false,"pad":"`+strings.Repeat("a", 500)+`"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("PATCH /devices over the limit: status %d, want 400", rec.Code)
+	}
+	if d, _ := h.store.Devices().Get(context.Background(), dev.ID); !d.Enabled {
+		t.Error("an oversized PATCH still disabled the device")
+	}
+}

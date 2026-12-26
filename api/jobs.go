@@ -111,7 +111,7 @@ type jobResponse struct {
 func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 	var req sendRequest
 	if err := decodeJSON(w, r, s.opts.MaxBodyBytes, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		writeDecodeError(w, err)
 		return
 	}
 
