@@ -197,7 +197,7 @@ function DeviceCard({ device: d }: { device: Device }) {
               {h.signalStrength}/4 <SignalBars level={h.signalStrength} />
             </span>
           </Metric>
-          <Metric icon={<Send aria-hidden />} label="Envoyés en 1 h">
+          <Metric icon={<Send aria-hidden />} label={"Envoyés en 1\u00a0h"}>
             <span className={cn(atCap(d) && "text-warning")}>
               {usedHour}
               {limits?.perHour ? <span className="text-sm font-normal text-muted-foreground"> / {limits.perHour}</span> : null}
