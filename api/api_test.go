@@ -987,3 +987,18 @@ func TestTooLargeBodySaysSo(t *testing.T) {
 		t.Error("an oversized PATCH still disabled the device")
 	}
 }
+
+// A priority the database cannot hold is the caller's mistake, said as such.
+func TestPriorityOutOfRangeIsRefused(t *testing.T) {
+	h := newHarness(t, Options{APIKey: testAPIKey})
+	rec := h.do(t, http.MethodPost, "/send", `{"recipient":"+33600000000","body":"x","priority":3000000000}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", rec.Code, rec.Body)
+	}
+	if got := decode[errorBody](t, rec); got.Error.Code != "invalid_priority" {
+		t.Errorf("code = %q, want invalid_priority", got.Error.Code)
+	}
+	if rec := h.do(t, http.MethodPost, "/send", `{"recipient":"+33600000000","body":"x","priority":-5}`); rec.Code != http.StatusAccepted {
+		t.Errorf("a negative priority in range: status %d, want 202", rec.Code)
+	}
+}

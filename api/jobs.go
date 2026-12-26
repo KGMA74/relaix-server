@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -396,6 +397,11 @@ func (s *Server) baseJob(req *jobOptions) (*store.Job, *apiError) {
 	}
 	if mode != store.ModeQueued && mode != store.ModeImmediate {
 		return nil, badRequest("invalid_mode", `mode must be "immediate" or "queued"`)
+	}
+	// The column is a Postgres integer: past it the insert fails, and the
+	// caller would get a 500 for what is a bad value of theirs.
+	if req.Priority < math.MinInt32 || req.Priority > math.MaxInt32 {
+		return nil, badRequest("invalid_priority", "priority must be between -2147483648 and 2147483647")
 	}
 
 	job := &store.Job{
