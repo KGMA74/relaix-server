@@ -284,3 +284,23 @@ func TestUnknownFlagIsAnError(t *testing.T) {
 		t.Fatal("Load accepted an unknown flag")
 	}
 }
+
+func TestCallbackBlockPrivate(t *testing.T) {
+	cfg, err := Load(validArgs())
+	if err != nil || cfg.CallbackBlockPrivate {
+		t.Fatalf("default = %v, %v; want off", cfg.CallbackBlockPrivate, err)
+	}
+
+	t.Setenv("RELAIX_CALLBACK_BLOCK_PRIVATE", "true")
+	if cfg, err = Load(validArgs()); err != nil || !cfg.CallbackBlockPrivate {
+		t.Errorf("from the environment = %v, %v; want on", cfg.CallbackBlockPrivate, err)
+	}
+	if cfg, err = Load(validArgs("-callback-block-private=false")); err != nil || cfg.CallbackBlockPrivate {
+		t.Errorf("flag over the environment = %v, %v; want off", cfg.CallbackBlockPrivate, err)
+	}
+
+	t.Setenv("RELAIX_CALLBACK_BLOCK_PRIVATE", "maybe")
+	if _, err := Load(validArgs()); err == nil {
+		t.Error("an unreadable boolean was accepted")
+	}
+}

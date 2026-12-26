@@ -167,9 +167,10 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger, extend Ext
 	})
 
 	notifier := callback.NewNotifier(callback.Options{
-		Secret:    []byte(cfg.CallbackSecret),
-		SecretFor: ext.CallbackSecretFor,
-		Logger:    logger,
+		Secret:       []byte(cfg.CallbackSecret),
+		SecretFor:    ext.CallbackSecretFor,
+		BlockPrivate: cfg.CallbackBlockPrivate,
+		Logger:       logger,
 	})
 	watcher := callback.NewWatcher(st, notifier, callback.WatcherOptions{
 		Interval:    cfg.CallbackInterval,
