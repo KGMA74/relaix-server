@@ -8,6 +8,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -348,4 +350,20 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, limit int64, dst any) er
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	return dec.Decode(dst)
+}
+
+// writeDecodeError answers a body decodeJSON refused. Too large keeps the
+// status and code it always had, 400 invalid_json, with a message that says
+// so: Go's own, "http: request body too large", reads like a syntax error in
+// a dashboard.
+func writeDecodeError(w http.ResponseWriter, err error) {
+	writeError(w, http.StatusBadRequest, "invalid_json", decodeMessage(err))
+}
+
+func decodeMessage(err error) string {
+	var limit *http.MaxBytesError
+	if errors.As(err, &limit) {
+		return fmt.Sprintf("the request body is larger than %d bytes", limit.Limit)
+	}
+	return err.Error()
 }

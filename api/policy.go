@@ -16,6 +16,12 @@ import (
 	"github.com/KGMA74/relaix-server/store"
 )
 
+// maxPolicyBodyBytes bounds PUT /devices/{id}/policy. Rules are the one body
+// that is legitimately large — twenty automations of five actions, each a
+// webhook body of up to 4000 characters, is some 400 KB — so they get more
+// room than the general limit, but not an unbounded read.
+const maxPolicyBodyBytes = 1 << 20
+
 // handlePutPolicy replaces a device's rules.
 //
 //	PUT /devices/{id}/policy
@@ -32,8 +38,9 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in policy.Policy
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_json", "body is not valid JSON")
+	body := http.MaxBytesReader(w, r.Body, max(s.opts.MaxBodyBytes, maxPolicyBodyBytes))
+	if err := json.NewDecoder(body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", "body is not valid JSON: "+decodeMessage(err))
 		return
 	}
 	in = policy.Normalize(in)

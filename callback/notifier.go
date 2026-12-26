@@ -93,6 +93,13 @@ type Options struct {
 	// Client is used if set, otherwise one is built from Timeout.
 	Client *http.Client
 
+	// BlockPrivate refuses receivers on loopback, private, link-local and
+	// other reserved networks, checked on the address dialled. For a gateway
+	// shared by several accounts, where anyone's callback URL could otherwise
+	// reach the gateway's own network. Ignored when Client is set. Such a
+	// delivery fails at once, without retries.
+	BlockPrivate bool
+
 	Now    func() time.Time
 	Logger *slog.Logger
 }
@@ -100,6 +107,9 @@ type Options struct {
 func (o *Options) withDefaults() {
 	if o.Timeout <= 0 {
 		o.Timeout = 10 * time.Second
+	}
+	if o.Client == nil && o.BlockPrivate {
+		o.Client = publicOnlyClient(o.Timeout)
 	}
 	if o.Client == nil {
 		o.Client = &http.Client{Timeout: o.Timeout}
@@ -204,6 +214,9 @@ func (n *Notifier) post(ctx context.Context, url string, account, delivery uuid.
 	req.Header.Set(HeaderSignature, "sha256="+Sign(secret, stamp, body))
 
 	resp, err := n.opts.Client.Do(req)
+	if blocked(err) {
+		return fmt.Errorf("%w: %v", ErrPermanent, err)
+	}
 	if err != nil {
 		// Connection refused, DNS failure, timeout: all worth retrying.
 		return fmt.Errorf("callback: post: %w", err)

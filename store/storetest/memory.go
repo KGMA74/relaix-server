@@ -53,10 +53,12 @@ type Store struct {
 	inbound     map[uuid.UUID]*store.InboundMessage
 	runs        map[uuid.UUID]*store.AutomationRun
 
-	// lastJobAt keeps job creation times strictly increasing. Postgres gives
-	// each transaction its own now(), but the wall clock here can return the
-	// same instant twice in a row on Windows, and job history is ordered by
-	// creation time. Like a sequence, it is not rolled back with a transaction.
+	// lastJobAt keeps job creation times strictly increasing, a microsecond
+	// apart at least. Postgres gives each transaction its own now() and keeps
+	// it to the microsecond, but the wall clock here can return the same
+	// instant twice in a row on Windows, or two instants under a microsecond
+	// apart elsewhere, and job history is ordered by creation time. Like a
+	// sequence, it is not rolled back with a transaction.
 	lastJobAt time.Time
 
 	// inTx marks a handle scoped to a WithTx callback, so the lock is taken
@@ -509,7 +511,10 @@ func (j jobStore) Create(ctx context.Context, in *store.Job) (*store.Job, error)
 	cp.Responses = nil
 	cp.AccountID = store.AccountOrDefault(cp.AccountID)
 	if cp.CreatedAt.IsZero() {
-		cp.CreatedAt = time.Now()
+		// To the microsecond, as timestamptz keeps it: a caller that
+		// pages or filters "since" a job's time then sees what Postgres
+		// would show it.
+		cp.CreatedAt = time.Now().Truncate(time.Microsecond)
 		if !cp.CreatedAt.After(j.s.lastJobAt) {
 			cp.CreatedAt = j.s.lastJobAt.Add(time.Microsecond)
 		}

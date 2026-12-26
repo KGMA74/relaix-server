@@ -52,7 +52,7 @@ type ussdRequest struct {
 func (s *Server) handleUSSD(w http.ResponseWriter, r *http.Request) {
 	var req ussdRequest
 	if err := decodeJSON(w, r, s.opts.MaxBodyBytes, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		writeDecodeError(w, err)
 		return
 	}
 	job, apiErr := s.buildUSSDJob(&req)

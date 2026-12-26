@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/KGMA74/relaix-server/policy"
@@ -130,5 +131,32 @@ func TestDisablingDisconnectsTheDevice(t *testing.T) {
 	}
 	if len(h.hub.disconnected) != 1 {
 		t.Errorf("enabling disconnected the device too")
+	}
+}
+
+// Rules may be larger than the general body limit, but are not read without
+// bound: past maxPolicyBodyBytes the request is refused and nothing is stored.
+func TestPutPolicyBodyIsBounded(t *testing.T) {
+	h := newHarness(t, Options{APIKey: testAPIKey, MaxBodyBytes: 128})
+	dev := h.store.SeedDevice(&store.Device{Label: "p", Enabled: true})
+	path := "/devices/" + dev.ID.String() + "/policy"
+
+	// Over the general limit, well under the rules' own: accepted.
+	roomy := map[string]any{"accept": map[string]any{"pattern": "^" + strings.Repeat("1", 300)}}
+	if rec := h.do(t, http.MethodPut, path, roomy); rec.Code != http.StatusOK {
+		t.Fatalf("rules over the general limit: status %d: %s", rec.Code, rec.Body)
+	}
+
+	huge := `{"accept":{"pattern":"` + strings.Repeat("1", maxPolicyBodyBytes) + `"}}`
+	rec := h.do(t, http.MethodPut, path, huge)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d, want 400: %s", rec.Code, rec.Body)
+	}
+	got := decode[errorBody](t, rec)
+	if got.Error.Code != "invalid_json" || !strings.Contains(got.Error.Message, "larger than") {
+		t.Errorf("error = %+v, want invalid_json saying the body is too large", got.Error)
+	}
+	if d, err := h.store.Devices().Get(context.Background(), dev.ID); err != nil || d.Policy.Version != 1 {
+		t.Errorf("device = %+v, %v; want the earlier rules kept, version 1", d, err)
 	}
 }

@@ -79,6 +79,13 @@ type Config struct {
 	CallbackInterval    time.Duration
 	CallbackMaxAttempts int
 
+	// CallbackBlockPrivate refuses callbacks and webhooks to loopback,
+	// private and other reserved addresses. Off by default: a self-hosted
+	// gateway posting to a receiver on its own network is the usual case.
+	// On for a gateway shared by several accounts, where a callback URL is
+	// anyone's to choose.
+	CallbackBlockPrivate bool
+
 	// LogLevel is one of debug, info, warn, error.
 	LogLevel string
 
@@ -136,6 +143,7 @@ func Load(args []string) (Config, error) {
 	fs.IntVar(&cfg.SchedulerBatch, "scheduler-batch", cfg.SchedulerBatch, "jobs claimed per tick")
 	fs.DurationVar(&cfg.CallbackInterval, "callback-interval", cfg.CallbackInterval, "callback watcher poll period")
 	fs.IntVar(&cfg.CallbackMaxAttempts, "callback-max-attempts", cfg.CallbackMaxAttempts, "attempts before a callback is abandoned")
+	fs.BoolVar(&cfg.CallbackBlockPrivate, "callback-block-private", cfg.CallbackBlockPrivate, "refuse callbacks to private and loopback addresses")
 	fs.StringVar(&cfg.LogLevel, "log-level", cfg.LogLevel, "debug, info, warn or error")
 	fs.DurationVar(&cfg.ShutdownTimeout, "shutdown-timeout", cfg.ShutdownTimeout, "budget for the ordered shutdown")
 
@@ -217,6 +225,14 @@ func applyEnv(cfg *Config) error {
 			return fmt.Errorf("config: %s: %w", key, err)
 		}
 		*dst = n
+	}
+
+	if v, ok := os.LookupEnv("RELAIX_CALLBACK_BLOCK_PRIVATE"); ok {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: RELAIX_CALLBACK_BLOCK_PRIVATE: %w", err)
+		}
+		cfg.CallbackBlockPrivate = b
 	}
 
 	return nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -111,7 +112,7 @@ type jobResponse struct {
 func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 	var req sendRequest
 	if err := decodeJSON(w, r, s.opts.MaxBodyBytes, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		writeDecodeError(w, err)
 		return
 	}
 
@@ -248,6 +249,13 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// The route lets either permission through, since it cannot tell the kind
+	// from the path; the job can. A key that only runs USSD codes cancels
+	// USSD codes, and one that only sends SMS cancels SMS.
+	if need := cancelScope(owned.Kind); !principal(r).Can(need) {
+		writeError(w, http.StatusForbidden, "insufficient_scope", "this key does not have the "+need+" permission")
+		return
+	}
 
 	err := s.store.Jobs().Cancel(ctx, id, "cancelled via api")
 	switch {
@@ -275,6 +283,15 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toJobResponse(job))
+}
+
+// cancelScope is the permission that cancels a job of this kind: the one
+// that would have created it.
+func cancelScope(kind store.JobKind) string {
+	if kind == store.KindUSSD {
+		return ScopeUSSDRun
+	}
+	return ScopeSMSSend
 }
 
 // apiError carries a validation failure back to the handler.
@@ -380,6 +397,11 @@ func (s *Server) baseJob(req *jobOptions) (*store.Job, *apiError) {
 	}
 	if mode != store.ModeQueued && mode != store.ModeImmediate {
 		return nil, badRequest("invalid_mode", `mode must be "immediate" or "queued"`)
+	}
+	// The column is a Postgres integer: past it the insert fails, and the
+	// caller would get a 500 for what is a bad value of theirs.
+	if req.Priority < math.MinInt32 || req.Priority > math.MaxInt32 {
+		return nil, badRequest("invalid_priority", "priority must be between -2147483648 and 2147483647")
 	}
 
 	job := &store.Job{
