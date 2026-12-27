@@ -216,13 +216,13 @@ export function SendPage() {
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className={cn(
-                    "rounded px-1.5 font-mono text-[11px] font-medium",
+                    "rounded px-1.5 text-xs font-medium",
                     segments.encoding === "GSM-7" ? "bg-success-soft text-success" : "bg-warning-soft text-warning",
                   )}
                 >
                   {segments.encoding}
                 </span>
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {segments.units} car. · {segments.parts} SMS · {segments.remaining} restants
                 </span>
               </span>
@@ -293,7 +293,7 @@ export function SendPage() {
 
             <button
               type="button"
-              className="inline-flex items-center gap-1 self-start text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+              className="link self-start"
               aria-expanded={showAdvanced}
               onClick={() => setShowAdvanced((v) => !v)}
             >
@@ -377,13 +377,13 @@ export function SendPage() {
             </div>
             <div className="flex flex-col gap-2.5 bg-background/60 px-4 pt-5 pb-6">
               <div className="flex flex-col items-center gap-0.5 pb-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-sm border bg-muted font-mono text-[11px] font-medium text-muted-foreground">SIM</span>
-                <span className="font-mono text-xs text-muted-foreground">{sim?.phoneNumber || (sim ? simLabel(sim) : "Numéro de la SIM d'envoi")}</span>
+                <span className="inline-flex size-9 items-center justify-center rounded-sm border bg-muted text-xs font-medium text-muted-foreground">SIM</span>
+                <span className={cn("text-xs text-muted-foreground", sim?.phoneNumber && "font-mono")}>{sim?.phoneNumber || (sim ? simLabel(sim) : "Numéro de la SIM d'envoi")}</span>
               </div>
               <span className="max-w-[80%] self-start rounded-md rounded-bl-md bg-muted px-3.5 py-2.5 text-[15px] leading-snug break-words whitespace-pre-wrap">
                 {body || <span className="text-muted-foreground">Votre message…</span>}
               </span>
-              <span className="pl-1 text-[11px] text-muted-foreground">
+              <span className="pl-1 text-xs text-muted-foreground">
                 SMS · {Math.max(segments.parts, 1)}/{Math.max(segments.parts, 1)}
               </span>
             </div>

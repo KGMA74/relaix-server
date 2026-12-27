@@ -85,8 +85,8 @@ export function UssdPage() {
     <>
       <PageHeader title="USSD" subtitle="Exécuter un code (*144#, solde, forfait…) sur la SIM d'un téléphone et lire la réponse du réseau." />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <form onSubmit={submit} className="card space-y-5 p-6 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <form onSubmit={submit} className="card min-w-0 space-y-5 p-4 sm:p-6 lg:col-span-2">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="ussd-device">
@@ -223,7 +223,7 @@ export function UssdPage() {
         </form>
 
         {/* Beside the form, it stays in view while the form scrolls. */}
-        <aside className="flex h-fit flex-col gap-4 lg:sticky lg:top-0">
+        <aside className="flex h-fit min-w-0 flex-col gap-4 lg:sticky lg:top-0">
           <section className="card overflow-hidden">
             <CardHeader title="Réponse du réseau" />
             {jobId ? <UssdResult jobId={jobId} /> : <Empty icon={<Hash />}>La réponse s'affichera ici.</Empty>}
@@ -252,7 +252,7 @@ function UssdResult({ jobId }: { jobId: string }) {
     refetchInterval: (q) => (q.state.data && TERMINAL_STATUSES.includes(q.state.data.status) ? false : poll),
   });
   const j = job.data;
-  if (!j) return job.error ? <ErrorNote error={job.error} /> : <Empty icon={<Loader2 className="animate-spin" />}>Envoi au téléphone…</Empty>;
+  if (!j) return job.error ? <ErrorNote error={job.error} className="m-4" /> : <Empty icon={<Loader2 className="animate-spin" />}>Envoi au téléphone…</Empty>;
 
   return (
     <div className="space-y-3 p-4">
@@ -303,8 +303,8 @@ function UssdHistory({ onOpen, deviceLabel }: { onOpen: (id: string) => void; de
           </button>
         }
       />
-      <ErrorNote error={jobs.error} />
-      {jobs.isSuccess && rows.length === 0 ? (
+      <ErrorNote error={jobs.error} className="m-4" />
+      {jobs.error && !jobs.data ? null : jobs.isSuccess && rows.length === 0 ? (
         <Empty icon={<Hash />}>Aucun code exécuté pour l'instant.</Empty>
       ) : (
         <>
@@ -317,7 +317,7 @@ function UssdHistory({ onOpen, deviceLabel }: { onOpen: (id: string) => void; de
                   <UssdStatus status={j.status} />
                 </span>
                 <span className="line-clamp-2 text-sm text-muted-foreground">{j.responses?.at(-1) ?? j.errorMessage ?? "—"}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {formatDateTime(j.createdAt)}
                   {j.deviceId ? ` · ${deviceLabel(j.deviceId)}` : ""}
                 </span>
@@ -340,7 +340,19 @@ function UssdHistory({ onOpen, deviceLabel }: { onOpen: (id: string) => void; de
               {rows.map((j) => (
                 <tr key={j.jobId} onClick={() => onOpen(j.jobId)} className="cursor-pointer transition-colors hover:bg-row-hover">
                   <td className="td whitespace-nowrap text-muted-foreground">{formatDateTime(j.createdAt)}</td>
-                  <td className="td whitespace-nowrap font-mono">{j.sensitive ? <Lock className="size-3.5" aria-label="masqué" /> : j.body}</td>
+                  <td className="td whitespace-nowrap">
+                    <button
+                      type="button"
+                      className="font-mono underline-offset-4 hover:underline"
+                      aria-label={`Voir la réponse ${j.sensitive ? "du code masqué" : `de ${j.body}`}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpen(j.jobId);
+                      }}
+                    >
+                      {j.sensitive ? <Lock className="size-3.5" aria-hidden /> : j.body}
+                    </button>
+                  </td>
                   <td className="td max-w-md truncate text-muted-foreground">{j.responses?.at(-1) ?? j.errorMessage ?? "—"}</td>
                   <td className="td">
                     <UssdStatus status={j.status} />

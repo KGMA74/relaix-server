@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { api } from "../api/client";
 import type { Automation, AutomationAction, AutomationActionType, AutomationCondition, AutomationTemplate, Device, Policy } from "../api/types";
 import { instantiate, missing } from "../lib/library";
-import { CardHeader, ConfirmDialog, Empty, ErrorNote, Modal, ModalActions, PageHeader, Pill } from "../components/common";
+import { CardHeader, ConfirmDialog, Empty, ErrorNote, Modal, ModalActions, PageHeader, Pill, Segmented } from "../components/common";
 import { AutomationFlow } from "../components/AutomationFlow";
 import { CopyButton } from "../components/CopyButton";
 import { formatDateTime } from "../lib/format";
@@ -122,85 +122,99 @@ export function AutomationsPage() {
         }
       />
 
-      <div className="card mb-4 p-4">
-        <select
-          className="input sm:max-w-sm"
-          value={deviceId}
-          onChange={(e) => setParams({ deviceId: e.target.value }, { replace: true })}
-          aria-label="Appareil"
-        >
-          {list.map((d) => (
-            <option key={d.deviceId} value={d.deviceId}>
-              {d.label || shortId(d.deviceId)}
-            </option>
-          ))}
-        </select>
-        {device && !device.capabilities.includes("automations") && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            L'application de ce téléphone ne sait pas encore exécuter d'automatisations : elles seront enregistrées, et s'appliqueront
-            une fois l'app mise à jour.
-          </p>
-        )}
-      </div>
+      {list.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label htmlFor="automations-device" className="text-sm font-medium">
+            Téléphone
+          </label>
+          <select
+            id="automations-device"
+            className="input max-sm:flex-1 sm:w-64"
+            value={deviceId}
+            onChange={(e) => setParams({ deviceId: e.target.value }, { replace: true })}
+          >
+            {list.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label || shortId(d.deviceId)}
+              </option>
+            ))}
+          </select>
+          {device && !device.capabilities.includes("automations") && (
+            <p className="w-full text-xs text-muted-foreground">
+              L'application de ce téléphone ne sait pas encore exécuter d'automatisations : elles seront enregistrées, et s'appliqueront
+              une fois l'app mise à jour.
+            </p>
+          )}
+        </div>
+      )}
 
-      <AssistantCard />
+      <ErrorNote error={devices.error ?? save.error} className="mb-4" />
 
-      <ErrorNote error={devices.error ?? save.error} />
-
-      {devices.isSuccess && list.length === 0 && <Empty icon={<Workflow />}>Aucun téléphone enrôlé.</Empty>}
+      {devices.isSuccess && list.length === 0 && (
+        <div className="card mb-4">
+          <Empty icon={<Workflow />}>
+            Une automatisation tourne sur un téléphone. <Link to="/devices" className="link">Ajoutez-en un</Link> pour commencer.
+          </Empty>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {automations.map((a) => (
-          <div key={a.id} className="card overflow-hidden">
-            <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  {locks[a.id] && (
-                    <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Verrouillée" />
-                  )}
+          <article key={a.id} className="card flex flex-col overflow-hidden" aria-label={a.name}>
+            <div className="flex items-start gap-3 px-4 pt-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+                  {locks[a.id] && <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Verrouillée" />}
                   {a.name}
-                  {!a.enabled && <Pill tone="neutral">désactivée</Pill>}
-                </span>
-              }
-              description={
-                <>
-                  {a.description && <span className="mb-0.5 block text-[13px] text-foreground/80">{a.description}</span>}
-                  {summary(a, device!)}
-                  {locks[a.id] && <span className="mt-1 block text-xs">{lockNote(locks[a.id])}</span>}
-                </>
-              }
-              actions={
-                <div className="flex items-center gap-2">
-                  <Switch checked={!!a.enabled} onCheckedChange={(on) => toggle(a, on)} disabled={!!locks[a.id]} aria-label="Activer" />
-                  <button className="btn-secondary" onClick={() => setViewing(a)} aria-label="Voir en schéma" title="Voir en schéma">
-                    <Workflow className="size-4" aria-hidden />
-                  </button>
-                  <button className="btn-secondary" onClick={() => duplicate(a)} aria-label="Dupliquer" title="Dupliquer">
-                    <CopyPlus className="size-4" aria-hidden />
-                  </button>
-                  {!locks[a.id] && (
-                    <>
-                      <button className="btn-secondary" onClick={() => setEditing(a)} aria-label="Modifier" title="Modifier">
-                        <Pencil className="size-4" aria-hidden />
-                      </button>
-                      <button className="btn-secondary" onClick={() => setRemoving(a)} aria-label="Supprimer" title="Supprimer">
-                        <Trash2 className="size-4" aria-hidden />
-                      </button>
-                    </>
-                  )}
-                </div>
-              }
-            />
-            <ul className="space-y-1 p-4 text-sm">
-              {a.actions.map((act, i) => (
-                <li key={i} className="flex items-center gap-2">
-                  <span className="text-muted-foreground">{i + 1}.</span> {ACTION_LABEL[act.type]}
-                  {act.type === "reply_sms" && <span className="truncate font-mono text-xs text-muted-foreground">→ {act.to}</span>}
-                  {act.type === "ussd" && <span className="truncate font-mono text-xs text-muted-foreground">{act.code}</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
+                </h2>
+                {a.description && <p className="mt-0.5 text-[13px] text-pretty text-muted-foreground">{a.description}</p>}
+              </div>
+              <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                {a.enabled ? "Active" : "Désactivée"}
+                <Switch checked={!!a.enabled} onCheckedChange={(on) => toggle(a, on)} disabled={!!locks[a.id]} aria-label={`Activer « ${a.name} »`} />
+              </label>
+            </div>
+            <div className="flex-1 px-4 pt-3 pb-4">
+              <p className="text-xs text-muted-foreground">{summary(a, device!)}</p>
+              <ol className="mt-1.5 space-y-1 text-sm">
+                {a.actions.map((act, i) => (
+                  <li key={i} className="flex items-baseline gap-2">
+                    <span className="text-muted-foreground tabular-nums">{i + 1}.</span>
+                    <span className="shrink-0">{ACTION_LABEL[act.type]}</span>
+                    {act.type === "reply_sms" && <span className="truncate font-mono text-xs text-muted-foreground">{act.to}</span>}
+                    {act.type === "ussd" && <span className="truncate font-mono text-xs text-muted-foreground">{act.code}</span>}
+                  </li>
+                ))}
+              </ol>
+              {locks[a.id] && <p className="mt-2 text-xs text-muted-foreground">{lockNote(locks[a.id])}</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-1 border-t bg-muted/30 px-2 py-2">
+              <button className="btn-ghost" onClick={() => setViewing(a)}>
+                <Workflow className="size-4" aria-hidden />
+                Schéma
+              </button>
+              {!locks[a.id] && (
+                <button className="btn-ghost" onClick={() => setEditing(a)}>
+                  <Pencil className="size-4" aria-hidden />
+                  Modifier
+                </button>
+              )}
+              <button className="btn-ghost" onClick={() => duplicate(a)} aria-label="Dupliquer" title="Dupliquer">
+                <CopyPlus className="size-4" aria-hidden />
+                <span className="max-sm:sr-only">Dupliquer</span>
+              </button>
+              {!locks[a.id] && (
+                <button
+                  className="btn-ghost ml-auto text-destructive hover:text-destructive"
+                  onClick={() => setRemoving(a)}
+                  aria-label="Supprimer"
+                  title="Supprimer"
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
+              )}
+            </div>
+          </article>
         ))}
       </div>
       {device && automations.length === 0 && (
@@ -213,6 +227,8 @@ export function AutomationsPage() {
       )}
 
       {device && <Library onInstall={setInstalling} />}
+
+      <AssistantCard />
 
       {device && <RunLog deviceId={device.deviceId} names={Object.fromEntries(automations.map((a) => [a.id, a.name]))} />}
 
@@ -311,41 +327,31 @@ function Library({ onInstall }: { onInstall: (t: AutomationTemplate) => void }) 
     <section className="mt-6" aria-labelledby="library-title">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="library-title" className="eyebrow text-foreground">
+          <h2 id="library-title" className="font-display text-xl font-semibold">
             Bibliothèque
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             Des automatisations prêtes à l'emploi : choisissez, remplissez une ou deux valeurs, installez.
           </p>
         </div>
         {categories.length > 1 && (
-          <div role="tablist" aria-label="Catégorie" className="inline-flex divide-x overflow-hidden rounded-sm border bg-card">
-            {["", ...categories].map((c) => (
-              <button
-                key={c || "all"}
-                role="tab"
-                aria-selected={category === c}
-                onClick={() => setCategory(c)}
-                className={cn(
-                  "px-3 py-1 font-mono text-xs font-medium transition-colors",
-                  category === c ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {c || "Toutes"}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Catégorie"
+            value={category}
+            options={["", ...categories].map((c) => ({ value: c, label: c || "Toutes" }))}
+            onChange={setCategory}
+          />
         )}
       </div>
-      <ErrorNote error={library.error} />
-      <div className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2 xl:grid-cols-3">
+      <ErrorNote error={library.error} className="mb-4" />
+      <div className={cn("card grid overflow-hidden sm:grid-cols-2 xl:grid-cols-3", shown.length === 0 && "hidden")}>
         {shown.map((t) => (
-          <article key={t.id} className="flex flex-col gap-2 bg-card p-4">
+          <article key={t.id} className="-mr-px -mb-px flex flex-col gap-2 border-r border-b p-4">
             <span className="eyebrow">{t.category || "Divers"}</span>
             <h3 className="text-sm font-semibold">{t.name}</h3>
             <p className="flex-1 text-[13px] text-muted-foreground">{t.description}</p>
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {t.params?.length ? `${t.params.length} valeur${t.params.length > 1 ? "s" : ""} à remplir` : "Rien à remplir"}
               </span>
               <button type="button" className="btn-secondary h-8" onClick={() => onInstall(t)}>
@@ -459,12 +465,12 @@ const PROMPTS = [
 function AssistantCard() {
   const url = `${window.location.origin}/mcp`;
   return (
-    <section className="card mb-4 overflow-hidden" aria-label="Avec un assistant">
+    <section className="card mt-6 overflow-hidden" aria-label="Avec un assistant">
       <CardHeader
         title="Décrivez-la à un assistant"
         description="Claude ou tout client MCP écrit l'automatisation, la teste sur un exemple, puis l'enregistre."
         actions={
-          <Link to="/integration#mcp" className="text-[13px] font-medium whitespace-nowrap underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground">
+          <Link to="/integration#mcp" className="link text-[13px] whitespace-nowrap">
             Connecter un assistant
           </Link>
         }
@@ -498,7 +504,7 @@ function AssistantCard() {
 
 function summary(a: Automation, device: Device): string {
   const from = a.senders?.length ? a.senders.join(", ") : "tout expéditeur";
-  const sim = a.subscriptionId ? `SIM ${device.sims?.find((s) => s.subscriptionId === a.subscriptionId)?.slotIndex ?? "?"}` : "toutes SIM";
+  const sim = a.subscriptionId ? `SIM ${(device.sims?.find((s) => s.subscriptionId === a.subscriptionId)?.slotIndex ?? -1) + 1 || "?"}` : "toutes SIM";
   return `${from} · ${sim}${a.pattern ? " · motif" : ""}`;
 }
 
@@ -680,7 +686,7 @@ function AutomationEditor({
             ))}
             <button
               type="button"
-              className="text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+              className="link"
               onClick={() => set({ conditions: [...(a.conditions ?? []), { field: fields.at(-1) ?? "body", op: "gte", value: "" }] })}
             >
               + Condition
@@ -748,7 +754,7 @@ function AutomationEditor({
           ))}
           <button
             type="button"
-            className="text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+            className="link"
             onClick={() => set({ actions: [...a.actions, { type: "forward" }] })}
           >
             + Action
@@ -876,7 +882,7 @@ function RunLog({ deviceId, names }: { deviceId: string; names: Record<string, s
   return (
     <div className="card mt-6 overflow-hidden">
       <CardHeader title="Dernières exécutions" description="Rapportées par le téléphone une fois terminées — jamais le PIN." />
-      <ErrorNote error={runs.error} />
+      <ErrorNote error={runs.error} className="m-4" />
       {runs.isSuccess && rows.length === 0 ? (
         <Empty icon={<Workflow />}>Aucune exécution pour l'instant.</Empty>
       ) : (

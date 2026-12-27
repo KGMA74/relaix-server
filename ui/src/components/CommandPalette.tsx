@@ -94,6 +94,7 @@ export function CommandPalette({ groups, open, onOpenChange }: { groups: NavGrou
           <input
             autoFocus
             role="combobox"
+            aria-label="Aller à une page, ou un numéro"
             aria-expanded
             aria-controls="palette-list"
             aria-activedescendant={entries[index] ? `palette-${entries[index]!.key}` : undefined}
@@ -106,7 +107,7 @@ export function CommandPalette({ groups, open, onOpenChange }: { groups: NavGrou
             }}
             onKeyDown={onKeyDown}
           />
-          <kbd className="rounded border px-1.5 font-mono text-[11px] text-muted-foreground">Échap</kbd>
+          <kbd className="rounded border px-1.5 font-mono text-xs text-muted-foreground">Échap</kbd>
         </div>
         <ul id="palette-list" role="listbox" className="max-h-80 overflow-y-auto p-1.5">
           {entries.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Rien ne correspond.</li>}

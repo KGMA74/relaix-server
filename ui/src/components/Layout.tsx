@@ -98,7 +98,7 @@ function Nav({ groups }: { groups: NavGroup[] }) {
     <>
       {groups.map((group) => (
         <SidebarGroup key={group.label}>
-          <SidebarGroupLabel className="text-section text-sidebar-foreground/80">{group.label}</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-section text-sidebar-foreground">{group.label}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {group.items.map((item) => (
@@ -142,7 +142,7 @@ function MobileTabs({ groups }: { groups: NavGroup[] }) {
   const inTabs = tabs.some((t) => isActive(pathname, t));
   const tab = (active: boolean) =>
     cn(
-      "flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+      "flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
       active ? "text-primary [&_svg]:stroke-[2.25]" : "text-muted-foreground",
     );
   return (
@@ -294,7 +294,7 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
             >
               <Search className="size-[15px]" aria-hidden />
               Rechercher…
-              <kbd className="ml-auto font-mono text-[11px]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+              <kbd className="ml-auto font-mono text-xs">{isMac ? "⌘K" : "Ctrl K"}</kbd>
             </button>
           </div>
           <Nav groups={allGroups} />
@@ -328,7 +328,7 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
             {currentGroup && (
               <>
                 <span className="hidden text-muted-foreground sm:inline">{currentGroup.label}</span>
-                <span className="hidden text-muted-foreground/70 sm:inline" aria-hidden>
+                <span className="hidden text-muted-foreground sm:inline" aria-hidden>
                   /
                 </span>
               </>

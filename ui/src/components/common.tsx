@@ -107,10 +107,11 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
+      {/* It takes the room there is, and gives way to the actions only on a phone. */}
+      <div className="min-w-0 flex-1 basis-72">
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
         <h1 className="font-display text-title font-semibold text-balance">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{subtitle}</p>}
+        {subtitle && <p className="mt-1 max-w-[100ch] text-sm text-pretty text-muted-foreground">{subtitle}</p>}
       </div>
       {/* On a narrow screen the actions wrap instead of pushing the title out. */}
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -121,8 +122,9 @@ export function PageHeader({
 /** The header row of a card: a title on the left, an action or a link on the right. */
 export function CardHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b px-4 py-3">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-3">
+      {/* With a line of explanation, the action goes under it rather than squeezing it into a column. */}
+      <div className={cn("min-w-0 flex-1", description && "basis-52")}>
         <h2 className="text-sm font-semibold">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
       </div>
@@ -131,19 +133,56 @@ export function CardHeader({ title, description, actions }: { title: ReactNode; 
   );
 }
 
-export function ErrorNote({ error }: { error: unknown }) {
+export function ErrorNote({ error, className }: { error: unknown; className?: string }) {
   if (!error) return null;
   const { message, detail } = explainError(error);
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-sm text-destructive"
+      className={cn(
+        "flex items-start gap-2 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-sm text-destructive",
+        className,
+      )}
     >
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 break-words">
         <p>{message}</p>
-        {detail && <p className="mt-0.5 font-mono text-[11px] opacity-75">{detail}</p>}
+        {detail && <p className="mt-0.5 font-mono text-xs">{detail}</p>}
       </div>
+    </div>
+  );
+}
+
+/** A choice among a few views of the same list: one look for it, on every page. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; count?: number }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    // Too many for a phone's width: the row scrolls rather than cutting the last one off.
+    <div role="group" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-md border bg-card p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+            value === o.value ? "bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {o.label}
+          {o.count !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{o.count}</span>}
+        </button>
+      ))}
     </div>
   );
 }

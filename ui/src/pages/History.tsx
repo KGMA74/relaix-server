@@ -8,7 +8,7 @@ import { JOB_STATUSES, TERMINAL_STATUSES, type Job, type JobStatus } from "../ap
 import { ConfirmDialog, Empty, ErrorNote, Modal, ModalActions, PageHeader, STATUS_LABEL, StatusBadge } from "../components/common";
 import { PAGE_SIZE, Pager, useCursorPages } from "../components/Pager";
 import { useArrivals } from "../components/RelayFlow";
-import { formatDateTime, localInputToISO, shortId } from "../lib/format";
+import { formatDateTime, localInputToISO, shortId, simNumber } from "../lib/format";
 import { usePollInterval } from "@/lib/live";
 
 export function HistoryPage() {
@@ -140,9 +140,10 @@ export function HistoryPage() {
         )}
       </div>
 
-      <ErrorNote error={jobs.error} />
+      <ErrorNote error={jobs.error} className="mb-4" />
 
-      <div className="card overflow-hidden">
+      {/* Nothing loaded yet and nothing to show: the error says it all, without an empty table under it. */}
+      <div className={cn("card overflow-hidden", jobs.error && !jobs.data && "hidden")}>
         {/* A phone gets a list: number and status on a line, the message under it. */}
         <ul className="divide-y md:hidden">
           {rows.map((j) => (
@@ -157,18 +158,18 @@ export function HistoryPage() {
                 )}
               >
                 <span className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate font-mono text-sm">{j.recipient}</span>
+                  <span className={cn("min-w-0 flex-1 truncate text-sm", j.recipient && "font-mono")}>{j.recipient || "Code USSD"}</span>
                   <StatusBadge status={j.status} />
                 </span>
                 <span className="line-clamp-2 text-sm text-muted-foreground">{j.body}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {formatDateTime(j.createdAt)} · {deviceLabel(j.deviceId)}
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto md:block">
+        <div className={cn("hidden overflow-x-auto", rows.length > 0 && "md:block")}>
           <table className="w-full">
             <thead className="border-b bg-muted/50">
               <tr>
@@ -194,7 +195,20 @@ export function HistoryPage() {
                   )}
                 >
                   <td className="td whitespace-nowrap text-muted-foreground">{formatDateTime(j.createdAt)}</td>
-                  <td className="td whitespace-nowrap font-mono">{j.recipient}</td>
+                  <td className="td whitespace-nowrap">
+                    {/* The whole row opens the message for a mouse; this is the way in for a keyboard. */}
+                    <button
+                      type="button"
+                      className={cn("underline-offset-4 hover:underline", j.recipient && "font-mono")}
+                      aria-label={`Ouvrir ${j.recipient ? `le message à ${j.recipient}` : `le code ${j.sensitive ? "USSD" : j.body}`}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFilter("job", j.jobId);
+                      }}
+                    >
+                      {j.recipient || "Code USSD"}
+                    </button>
+                  </td>
                   <td className="td max-w-xs truncate text-muted-foreground">{j.body}</td>
                   <td className="td">
                     <StatusBadge status={j.status} />
@@ -202,7 +216,7 @@ export function HistoryPage() {
                   <td className="td whitespace-nowrap text-muted-foreground">
                     {deviceLabel(j.deviceId)}
                     {(j.sentFromSubscriptionId ?? j.subscriptionId) !== undefined && (
-                      <span className="text-xs"> · SIM {j.sentFromSubscriptionId ?? j.subscriptionId}</span>
+                      <span className="text-xs"> · {simNumber(devices.data?.devices, j.deviceId, (j.sentFromSubscriptionId ?? j.subscriptionId)!)}</span>
                     )}
                   </td>
                   <td className="td text-right tabular-nums">{j.partsSent || "—"}</td>
@@ -273,7 +287,7 @@ function JobDetail({
   return (
     <Modal onClose={onClose} wide label="Message" description={<span className="font-mono text-xs">{j.jobId}</span>}>
       <div className="flex items-center justify-between gap-4">
-        <span className="font-mono text-lg font-semibold">{j.recipient}</span>
+        <span className={cn("text-lg font-semibold", j.recipient && "font-mono")}>{j.recipient || "Code USSD"}</span>
         <StatusBadge status={j.status} />
       </div>
 

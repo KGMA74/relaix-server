@@ -144,6 +144,7 @@
   --border: #c3cdb4;
   --input: #8d977b;
   --muted: #c9d3bb;
+  --accent: #c9d3bb;
   --primary: #1f2419;
   --primary-foreground: #dbe3cf;
   --success: #1c5f3a;
@@ -159,6 +160,7 @@
   --border: #a0aa8d;
   --input: #7c866a;
   --muted: #a7b094;
+  --accent: #a7b094;
   --primary: #1f2419;
   --primary-foreground: #b9c2a8;
   --success: #1f5a38;
@@ -312,6 +314,11 @@
   .figure {
     @apply font-display font-semibold tracking-tight tabular-nums;
   }
+  /* A link or a quiet action in running text: tall enough for a finger, whatever its text size. */
+  .link {
+    @apply inline-flex min-h-6 items-center gap-1 text-sm font-medium underline decoration-foreground/30 underline-offset-4
+      hover:decoration-foreground;
+  }
   .label {
     @apply mb-1.5 block text-sm font-medium text-foreground;
   }
@@ -336,10 +343,10 @@
     @apply bg-destructive text-destructive-foreground hover:bg-destructive/90;
   }
   .th {
-    @apply h-9 px-4 text-left align-middle text-section font-medium text-muted-foreground;
+    @apply h-9 px-4 max-sm:px-3 text-left align-middle text-section font-medium text-muted-foreground;
   }
   .td {
-    @apply px-4 py-3 align-middle text-sm;
+    @apply px-4 py-3 max-sm:px-3 align-middle text-sm;
   }
 }
 

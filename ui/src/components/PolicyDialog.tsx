@@ -330,7 +330,7 @@ function AvailabilityEditor({
           ))}
           <button
             type="button"
-            className="inline-flex items-center gap-1 text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+            className="link"
             onClick={() => setWindows([...windows, { days: [], start: 8 * 60, end: 20 * 60 }])}
           >
             <Plus className="size-4" aria-hidden /> Ajouter une plage
@@ -417,6 +417,7 @@ function AcceptEditor({
             <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" aria-hidden />
             <input
               className="input pl-8"
+              aria-label="Ajouter un pays"
               placeholder="Ajouter un pays (nom, code ou +indicatif)"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -451,10 +452,11 @@ function AcceptEditor({
         </div>
 
         <div>
-          <label className="label flex items-center gap-1.5">
+          <label className="label flex items-center gap-1.5" htmlFor="rule-pattern">
             <Regex className="size-3.5 text-muted-foreground" aria-hidden /> Motif du numéro (expression régulière)
           </label>
           <input
+            id="rule-pattern"
             className={cn("input font-mono", err && "border-destructive")}
             placeholder={"^\\+2267  (vide : tout numéro)"}
             value={value.pattern ?? ""}
@@ -464,9 +466,9 @@ function AcceptEditor({
         </div>
 
         <div className="rounded-md border bg-muted/40 p-2.5">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Tester un numéro</label>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor="rule-test">Tester un numéro</label>
           <div className="flex items-center gap-2">
-            <input className="input h-8 font-mono" placeholder="+22670000000" value={test} onChange={(e) => setTest(e.target.value)} />
+            <input id="rule-test" className="input h-8 font-mono" placeholder="+22670000000" value={test} onChange={(e) => setTest(e.target.value)} />
             {verdict === true && <span className="text-sm font-medium whitespace-nowrap text-success">Accepté</span>}
             {verdict === false && <span className="text-sm font-medium whitespace-nowrap text-destructive">Refusé</span>}
           </div>
@@ -490,8 +492,11 @@ function LimitsEditor({
 }) {
   const field = (key: keyof SendLimits, label: string, used?: number) => (
     <div>
-      <label className="label">{label}</label>
+      <label className="label" htmlFor={`limit-${key}`}>
+        {label}
+      </label>
       <input
+        id={`limit-${key}`}
         type="number"
         min={0}
         inputMode="numeric"

@@ -24,7 +24,7 @@ const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
       // A plain sheet: the state is told by the icon, not by painting the box.
       toastOptions={{
         classNames: {
-          toast: "!w-fit !max-w-full !gap-2.5 !px-3.5 !py-2.5 !shadow-md sm:!ml-auto max-sm:!w-full",
+          toast: "!w-fit !max-w-full !gap-2.5 !px-3.5 !py-2.5 !shadow-md sm:!ml-auto max-sm:!w-full focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-solid focus-visible:!outline-ring",
           title: "!text-sm !font-medium",
           description: "!text-[13px] !text-muted-foreground",
           actionButton: "!h-7 !rounded-md !border !border-input !bg-transparent !px-2.5 !text-[13px] !font-medium !text-foreground hover:!bg-accent",

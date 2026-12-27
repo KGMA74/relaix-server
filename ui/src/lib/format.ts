@@ -1,3 +1,5 @@
+import type { Device } from "../api/types";
+
 const dateTime = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "medium" });
 const relative = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
 
@@ -25,4 +27,14 @@ export function localInputToISO(value: string): string | undefined {
   if (!value) return undefined;
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/**
+ * A SIM as its owner knows it: by its slot, from 1. Android's subscription id
+ * (51, 48…) is what travels in the API and says nothing to a reader; it is
+ * kept only when the phone no longer reports that SIM.
+ */
+export function simNumber(devices: Device[] | undefined, deviceId: string | undefined, subscriptionId: number): string {
+  const sim = devices?.find((d) => d.deviceId === deviceId)?.sims?.find((s) => s.subscriptionId === subscriptionId);
+  return sim ? `SIM ${sim.slotIndex + 1}` : `SIM n° ${subscriptionId}`;
 }

@@ -47,7 +47,7 @@ export function IntegrationPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-10">
-        <div className="flex min-w-0 flex-col gap-7 lg:order-first text-sm leading-relaxed text-foreground/85 [&_p_code]:rounded-sm [&_p_code]:bg-muted [&_p_code]:px-1.5 [&_p_code]:py-px [&_p_code]:font-mono [&_p_code]:text-[0.85em] [&_p_code]:text-foreground">
+        <div className="flex min-w-0 flex-col gap-7 lg:order-first text-sm leading-relaxed text-foreground/85 [&_p_code]:rounded-sm [&_p_code]:bg-muted [&_p_code]:px-1.5 [&_p_code]:py-px [&_p_code]:font-mono [&_p_code]:text-[13px] [&_p_code]:text-foreground">
           <div className="grid gap-3 sm:grid-cols-2">
             <Tile label="URL de base">
               <span className="flex-1 truncate font-mono text-sm font-medium text-foreground">{base}</span>
@@ -554,7 +554,7 @@ function verify(secret, timestamp, rawBody, header) {
           <div className="mt-4 hidden flex-col gap-1.5 rounded-md border bg-card p-3 lg:flex">
             <span className="text-[13px] font-medium">Tester sans code</span>
             <span className="text-xs text-muted-foreground">La page Envoyer appelle la même API.</span>
-            <Link to="/send" className="inline-flex items-center gap-1 text-[13px] font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground">
+            <Link to="/send" className="link text-[13px]">
               Ouvrir Envoyer <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           </div>
@@ -658,7 +658,7 @@ function Snippets({ snippets }: { snippets: Record<string, string> }) {
   const code = snippets[lang]!;
   return (
     <div className="overflow-hidden rounded-md border border-border bg-code">
-      <div className="flex items-center justify-between border-b border-border py-1.5 pr-2 pl-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-border py-1.5 pr-2 pl-2.5">
         <div role="tablist" aria-label="Langage" className="flex min-w-0 gap-0.5 overflow-x-auto">
           {langs.map((l) => (
             <button

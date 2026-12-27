@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Device } from "../api/types";
-import { ConfirmDialog, Empty, ErrorNote, Modal, ModalActions, PageHeader, Pill, SignalBars, type Tone } from "../components/common";
+import { ConfirmDialog, Empty, ErrorNote, Modal, ModalActions, PageHeader, Pill, Segmented, SignalBars, type Tone } from "../components/common";
 import { PolicyDialog } from "../components/PolicyDialog";
 import { formatDateTime, formatRelative, shortId } from "../lib/format";
 import { batteryLow, blockerOf, type Blocker } from "../lib/readiness";
@@ -41,29 +41,18 @@ export function DevicesPage() {
         }
       />
 
-      <ErrorNote error={devices.error} />
+      <ErrorNote error={devices.error} className="mb-4" />
 
       {devices.isSuccess && all.length === 0 && !enrolling && <Onboarding />}
 
       {all.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Filtrer" className="inline-flex rounded-md border bg-card p-0.5">
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-sm font-medium transition-colors",
-                  filter === f.id ? "bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f.label}
-                <span className="font-mono text-xs text-muted-foreground">{f.n}</span>
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Filtrer"
+            value={filter}
+            options={filters.map((x) => ({ value: x.id, label: x.label, count: x.n }))}
+            onChange={setFilter}
+          />
           <span className="text-xs text-muted-foreground">Trié par : problème d'abord</span>
         </div>
       )}
@@ -146,12 +135,12 @@ function DeviceCard({ device: d }: { device: Device }) {
   return (
     <article className="card flex flex-col overflow-hidden" aria-label={`${d.label || "Sans nom"}, ${state.label.toLowerCase()}`}>
       {d.enabled && !d.connected && (
-        <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-5 py-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-x-2 border-b border-danger-line bg-danger-soft px-5 py-2 text-[13px]">
           <span className="size-1.5 rounded-full bg-destructive" aria-hidden />
           <span className="font-medium text-destructive">
             Hors ligne{d.lastSeenAt ? ` depuis ${formatRelative(d.lastSeenAt).replace(/^il y a /, "")}` : ""}
           </span>
-          <span className="text-muted-foreground">· l'envoi passe par les autres téléphones</span>
+          <span className="text-muted-foreground max-sm:w-full max-sm:pl-3.5">l'envoi passe par les autres téléphones</span>
         </div>
       )}
       <div className="flex items-start gap-3 p-5 pb-4">
@@ -169,7 +158,7 @@ function DeviceCard({ device: d }: { device: Device }) {
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{d.label || "Sans nom"}</h2>
-          <p className="truncate text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground sm:truncate">
             {[d.model, d.osVersion && `Android ${d.osVersion}`, d.carrier].filter(Boolean).join(" · ") || shortId(d.deviceId)}
           </p>
         </div>
@@ -272,7 +261,9 @@ function DeviceCard({ device: d }: { device: Device }) {
           className="flex w-full items-center gap-2 rounded-md border border-dashed px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:border-solid hover:bg-row-hover"
         >
           <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{rulesSummary(d)}</span>
+          <span className="min-w-0 flex-1 sm:truncate" title={rulesSummary(d)}>
+            {rulesSummary(d)}
+          </span>
           <span className="shrink-0 font-medium text-primary">Modifier</span>
         </button>
       </div>
@@ -593,7 +584,7 @@ function CopyPayload({ payload }: { payload: string }) {
   return (
     <button
       type="button"
-      className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+      className="link mt-2 gap-1.5"
       onClick={() =>
         // Unavailable off a secure origin (plain http to a LAN address): the QR still works.
         navigator.clipboard?.writeText(payload).then(() => setCopied(true), () => {})

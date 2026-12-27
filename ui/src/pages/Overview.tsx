@@ -43,10 +43,14 @@ export function OverviewPage() {
   const queued = s ? s.jobs.pending + s.jobs.assigned : 0;
   const state = s && devices.data ? fleetState(devices.data.devices, queued) : undefined;
 
+  const error = stats.error ?? activity.error ?? devices.error;
+  // Nothing came back at all: say so, rather than leave blocks loading for ever.
+  const down = !!error && !s && !a && !devices.data;
+
   return (
     <>
       <PageHeader
-        title={state ? state.title : <Skeleton className="h-9 w-72 max-w-full" />}
+        title={state ? state.title : error ? "Vue d'ensemble" : <Skeleton className="h-9 w-72 max-w-full" />}
         subtitle={state?.detail}
         actions={
           devices.data &&
@@ -62,11 +66,11 @@ export function OverviewPage() {
         }
       />
 
-      <ErrorNote error={stats.error ?? activity.error ?? devices.error} />
+      <ErrorNote error={error} className="mb-4" />
 
-      <RelayBoard stats={s} activity={a} devices={devices.data?.devices} queued={queued} period={period.during} />
+      {!down && <RelayBoard stats={s} activity={a} devices={devices.data?.devices} queued={queued} period={period.during} />}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-5">
+      <div className={cn("mt-5 grid gap-5 lg:grid-cols-5", down && "hidden")}>
         <section className="card overflow-hidden lg:col-span-3">
           <CardHeader
             title="Activité"
@@ -91,7 +95,11 @@ export function OverviewPage() {
             }
           />
           <div className="p-4">
-            {a ? <ActivityChart buckets={a.buckets} bucketSeconds={a.bucketSeconds} /> : <Skeleton className="h-[260px]" />}
+            {a ? <ActivityChart buckets={a.buckets} bucketSeconds={a.bucketSeconds} /> : activity.error ? (
+              <p className="py-12 text-center text-sm text-muted-foreground">L'activité n'a pas pu être chargée.</p>
+            ) : (
+              <Skeleton className="h-[260px]" />
+            )}
           </div>
         </section>
 
@@ -132,7 +140,7 @@ export function OverviewPage() {
 
 function TextLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="text-[13px] font-medium text-primary underline-offset-4 hover:underline">
+    <Link to={to} className="link text-[13px] decoration-transparent">
       {children}
     </Link>
   );

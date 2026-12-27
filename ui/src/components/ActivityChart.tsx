@@ -148,7 +148,7 @@ export function ActivityChart({ buckets, bucketSeconds }: { buckets: ActivityBuc
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={LEFT} x2={width} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth={1} />
-                <text x={LEFT - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
+                <text x={LEFT - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">
                   {compact(t)}
                 </text>
               </g>
@@ -180,7 +180,7 @@ export function ActivityChart({ buckets, bucketSeconds }: { buckets: ActivityBuc
                     );
                   })}
                   {i % labelEvery === 0 && (
-                    <text x={cx} y={PLOT_H + 17} textAnchor="middle" className="fill-muted-foreground text-[11px]">
+                    <text x={cx} y={PLOT_H + 17} textAnchor="middle" className="fill-muted-foreground text-xs">
                       {bucketLabel(b.start, bucketSeconds)}
                     </text>
                   )}

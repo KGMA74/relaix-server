@@ -51,7 +51,7 @@ export function AutomationFlow({ automation: a, device }: { automation: Automati
             {fields.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {fields.map((f) => (
-                  <span key={f} className="rounded-sm border px-1.5 py-0.5 font-mono text-[11px]">
+                  <span key={f} className="rounded-sm border px-1.5 py-0.5 font-mono text-xs">
                     {`{${f}}`}
                   </span>
                 ))}

@@ -4,7 +4,8 @@ import { useSearchParams } from "react-router-dom";
 import { api, type InboxQuery } from "../api/client";
 import { Empty, ErrorNote, PageHeader, Pill } from "../components/common";
 import { PAGE_SIZE, Pager, useCursorPages } from "../components/Pager";
-import { formatDateTime, shortId } from "../lib/format";
+import { formatDateTime, shortId, simNumber } from "../lib/format";
+import { cn } from "../lib/utils";
 
 export function InboxPage() {
   const [params, setParams] = useSearchParams();
@@ -74,16 +75,16 @@ export function InboxPage() {
         />
       </div>
 
-      <ErrorNote error={inbox.error} />
+      <ErrorNote error={inbox.error} className="mb-4" />
 
-      <div className="card overflow-hidden">
+      <div className={cn("card overflow-hidden", inbox.error && !inbox.data && "hidden")}>
         {/* A phone gets a list: the sender and the time, then the message. */}
         <ul className="divide-y md:hidden">
           {rows.map((m) => (
             <li key={m.messageId} className="flex flex-col gap-1 px-4 py-3">
               <span className="flex items-baseline gap-2">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{m.sender}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">{formatDateTime(m.receivedAt)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatDateTime(m.receivedAt)}</span>
               </span>
               <span className="text-sm whitespace-pre-wrap">{m.body}</span>
               {m.fields && (
@@ -95,11 +96,11 @@ export function InboxPage() {
                   ))}
                 </span>
               )}
-              <span className="font-mono text-[11px] text-muted-foreground">{deviceLabel(m.deviceId)}</span>
+              <span className="text-xs text-muted-foreground">{deviceLabel(m.deviceId)}</span>
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto md:block">
+        <div className={cn("hidden overflow-x-auto", rows.length > 0 && "md:block")}>
           <table className="w-full">
             <thead className="border-b bg-muted/50">
               <tr>
@@ -129,7 +130,7 @@ export function InboxPage() {
                   </td>
                   <td className="td whitespace-nowrap text-muted-foreground">
                     {deviceLabel(m.deviceId)}
-                    {m.subscriptionId !== undefined && <span className="text-xs"> · SIM {m.subscriptionId}</span>}
+                    {m.subscriptionId !== undefined && <span className="text-xs"> · {simNumber(devices.data?.devices, m.deviceId, m.subscriptionId)}</span>}
                   </td>
                   <td className="td whitespace-nowrap">
                     {!m.webhook ? (
@@ -138,7 +139,7 @@ export function InboxPage() {
                       <Pill tone="success">Livré</Pill>
                     ) : m.webhook.lastError ? (
                       <span title={m.webhook.lastError}>
-                        <Pill tone="warning">{m.webhook.attempts} essai(s)</Pill>
+                        <Pill tone="warning">{m.webhook.attempts} essai{m.webhook.attempts > 1 ? "s" : ""}</Pill>
                       </span>
                     ) : (
                       <Pill tone="info">En cours</Pill>
