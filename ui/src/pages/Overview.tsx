@@ -231,7 +231,7 @@ function RelayBoard({
   return (
     <section
       aria-label="Trajet des messages"
-      className="card grid items-stretch p-4 sm:p-5 lg:grid-cols-[9.5rem_minmax(4.5rem,7rem)_minmax(0,1fr)_minmax(4.5rem,7rem)_10.5rem]"
+      className="card lcd grid items-stretch p-4 sm:p-5 lg:grid-cols-[9.5rem_minmax(4.5rem,7rem)_minmax(0,1fr)_minmax(4.5rem,7rem)_10.5rem]"
     >
       <Stage title="En file">
         {stats ? (

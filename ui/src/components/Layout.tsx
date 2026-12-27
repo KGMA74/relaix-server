@@ -1,7 +1,7 @@
 import { Code2, Hash, History, Inbox, LayoutDashboard, LogOut, Menu, Moon, Search, Send, Smartphone, Sun, Workflow, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth";
 import { Button } from "@/components/ui/button";
@@ -113,7 +113,7 @@ function Nav({ groups }: { groups: NavGroup[] }) {
                       <item.icon aria-hidden />
                       <span>{item.label}</span>
                       {item.to === "/devices" && offline && (
-                        <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-sidebar-border px-2 text-xs leading-5 font-medium text-[#ffb4a8] group-data-[collapsible=icon]:hidden">
+                        <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-soft px-2 text-xs leading-5 font-medium text-destructive group-data-[collapsible=icon]:hidden">
                           {offline}
                         </span>
                       )}
@@ -182,6 +182,7 @@ function LiveIndicator() {
 
 /** Announces the fleet changes an operator should notice even on another page. */
 function LiveToasts() {
+  const navigate = useNavigate();
   useLiveEvent((e) => {
     if (e.type === "device.enrolled") {
       toast.success(e.reenrolled ? "Téléphone réenrôlé" : "Nouveau téléphone dans la flotte", {
@@ -190,7 +191,13 @@ function LiveToasts() {
     } else if (e.type === "device.removed") {
       toast("Un téléphone a quitté la flotte");
     } else if (e.type === "job.updated" && e.status === "failed") {
-      toast.error("Un envoi a échoué", { description: "Le détail est dans l'historique." });
+      // One at a time: a failing campaign must not bury the page. Longer than
+      // a success, since there is something to do about it.
+      toast.error("Un envoi a échoué", {
+        id: "job-failed",
+        duration: 10_000,
+        action: { label: "Voir", onClick: () => navigate("/history?status=failed") },
+      });
     }
   });
   return null;
@@ -263,13 +270,13 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
               <SidebarMenuButton size="lg" asChild tooltip={name}>
                 <NavLink to="/">
                   {/* A relay: two stations and the hop between them. */}
-                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-[#123640]" aria-hidden>
+                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground" aria-hidden>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square">
                       <path d="M4 18V9M20 18V6M4 9l8 5 8-8" />
                     </svg>
                   </span>
                   <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate font-display text-[17px] font-semibold text-white">{name}</span>
+                    <span className="truncate font-display text-[17px] font-semibold text-sidebar-accent-foreground">{name}</span>
                     <span className="truncate text-xs text-sidebar-foreground">{brand?.tagline ?? "Passerelle SMS"}</span>
                   </div>
                 </NavLink>
@@ -347,8 +354,8 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
       </SidebarInset>
       <LiveToasts />
       <CommandPalette groups={allGroups} open={searching} onOpenChange={setSearching} />
-      {/* On a phone, above the tab bar. */}
-      <Toaster theme={theme} position="bottom-right" mobileOffset={{ bottom: 72 }} richColors closeButton />
+      {/* Over the top bar, clear of the page's own buttons and of the pagers. */}
+      <Toaster theme={theme} position="top-right" offset={{ top: 8, right: 16 }} mobileOffset={{ top: 8, left: 12, right: 12 }} />
     </SidebarProvider>
   );
 }

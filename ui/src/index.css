@@ -22,113 +22,149 @@
  * Two themes, both first-class. The class is set before first paint by the
  * script in index.html; use-theme.ts keeps it in sync afterwards.
  *
- * The colour of the network: deep petrol for the frame and for what you press,
- * a cool ground, white sheets. Status hues (success / warning / danger / info)
- * are kept for states, so a job or a phone in trouble stands out.
+ * Neutral greys with a trace of the screen's green, never blue: the page stays
+ * quiet around the relay board (.lcd below). Status hues (success / warning /
+ * danger / info) are kept for states, so a job or a phone in trouble stands
+ * out. The chart's three hues are checked for colour-blind readers.
  * Three voices, one family: Plex Sans Condensed for titles and figures, Plex
  * Sans for text, Plex Mono only for what is copied or typed (numbers, codes, keys).
  */
 :root {
   --radius: 0.375rem;
 
-  --background: #eef2f3;
-  --foreground: #10262d;
+  --background: #f8f9f6;
+  --foreground: #1f221c;
   --card: #ffffff;
-  --card-foreground: #10262d;
+  --card-foreground: #1f221c;
   --popover: #ffffff;
-  --popover-foreground: #10262d;
+  --popover-foreground: #1f221c;
 
-  --primary: #12444f;
+  --primary: #2b2e27;
   --primary-foreground: #ffffff;
-  --secondary: #e3eaec;
-  --secondary-foreground: #10262d;
-  --muted: #e3eaec;
-  --muted-foreground: #50656d;
-  --accent: #dbe5e8;
-  --accent-foreground: #10262d;
-  --destructive: #b3261e;
+  --secondary: #eef0ea;
+  --secondary-foreground: #1f221c;
+  --muted: #eef0ea;
+  --muted-foreground: #5d6255;
+  --accent: #e8ebe2;
+  --accent-foreground: #1f221c;
+  --destructive: #b02a20;
   --destructive-foreground: #ffffff;
-  --border: #d3dde0;
-  --input: #b4c3c8;
-  --ring: #1d6f80;
+  --border: #e0e3da;
+  --input: #bcc1b2;
+  --ring: #5f6a4c;
 
-  --success: #1d6b45;
+  --success: #1f6b45;
   --success-foreground: #ffffff;
-  --warning: #8f5a00;
+  --warning: #845300;
   --warning-foreground: #ffffff;
   --info: #2c5a8a;
   --info-foreground: #ffffff;
 
-  --sidebar: #123640;
-  --sidebar-foreground: #a9c3ca;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #123640;
-  --sidebar-accent: #1d4a56;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #24505c;
-  --sidebar-ring: #9fd6dd;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #5d6255;
+  --sidebar-primary: #2b2e27;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9ede1;
+  --sidebar-accent-foreground: #1f221c;
+  --sidebar-border: #e0e3da;
+  --sidebar-ring: #5f6a4c;
 
   /* Chart series, by outcome: the status hues, since the series ARE states. */
-  --chart-ok: #1d6b45;
-  --chart-flight: #2c5a8a;
-  --chart-fail: #b3261e;
-  --chart-grid: #e1e8ea;
+  --chart-ok: #2a8157;
+  --chart-flight: #3a74bd;
+  --chart-fail: #c8402f;
+  --chart-grid: #eceee8;
 
   /* Code samples: a shade under the card, in both themes. */
-  --code: #e8eef0;
+  --code: #f3f4f0;
 
   /* Nothing floats but drawers and menus. */
   --surface-shadow: none;
-  --drawer-shadow: -24px 0 48px rgb(16 38 45 / 0.12);
+  --drawer-shadow: -24px 0 48px rgb(31 34 28 / 0.12);
 }
 
 .dark {
-  --background: #0c191e;
-  --foreground: #e3edef;
-  --card: #13252c;
-  --card-foreground: #e3edef;
-  --popover: #172b33;
-  --popover-foreground: #e3edef;
+  --background: #262724;
+  --foreground: #eceee6;
+  --card: #2e2f2c;
+  --card-foreground: #eceee6;
+  --popover: #373834;
+  --popover-foreground: #eceee6;
 
-  --primary: #a5dbe0;
-  --primary-foreground: #0c2a31;
-  --secondary: #1c323a;
-  --secondary-foreground: #e3edef;
-  --muted: #1c323a;
-  --muted-foreground: #94abb2;
-  --accent: #20383f;
-  --accent-foreground: #e3edef;
-  --destructive: #f2786c;
+  --primary: #c2cab2;
+  --primary-foreground: #20231b;
+  --secondary: #3a3b37;
+  --secondary-foreground: #eceee6;
+  --muted: #3a3b37;
+  --muted-foreground: #adb0a5;
+  --accent: #42433e;
+  --accent-foreground: #eceee6;
+  --destructive: #ec8577;
   --destructive-foreground: #2a0b08;
-  --border: #23393f;
-  --input: #37525a;
-  --ring: #7cc4cc;
+  --border: #3f403b;
+  --input: #5a5c54;
+  --ring: #c2cab2;
 
-  --success: #62c08d;
+  --success: #74bd93;
   --success-foreground: #0a2116;
-  --warning: #e0a840;
+  --warning: #dfae57;
   --warning-foreground: #241803;
-  --info: #7fb0e0;
+  --info: #8fb2e0;
   --info-foreground: #0a1a2a;
 
-  --sidebar: #0a2129;
-  --sidebar-foreground: #94b1b9;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #0a2129;
-  --sidebar-accent: #153640;
+  --sidebar: #1f201d;
+  --sidebar-foreground: #a9aca0;
+  --sidebar-primary: #eceee6;
+  --sidebar-primary-foreground: #1f201d;
+  --sidebar-accent: #363731;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #17343d;
-  --sidebar-ring: #7cc4cc;
+  --sidebar-border: #33342f;
+  --sidebar-ring: #c2cab2;
 
-  --chart-ok: #4fae7c;
-  --chart-flight: #6b9fd3;
-  --chart-fail: #e8665a;
-  --chart-grid: #1d3239;
+  --chart-ok: #4f9f73;
+  --chart-flight: #5f93cf;
+  --chart-fail: #d9604f;
+  --chart-grid: #3a3b37;
 
-  --code: #0c1b20;
+  --code: #282926;
 
   --surface-shadow: none;
   --drawer-shadow: -24px 0 48px rgb(0 0 0 / 0.4);
+}
+
+/*
+ * The relay board is the lit screen of an old phone, in both themes: the one
+ * thing on the page with a colour of its own.
+ */
+.lcd {
+  --card: #dbe3cf;
+  --card-foreground: #1f2419;
+  --foreground: #1f2419;
+  --muted-foreground: #4d5542;
+  --border: #c3cdb4;
+  --input: #8d977b;
+  --muted: #c9d3bb;
+  --primary: #1f2419;
+  --primary-foreground: #dbe3cf;
+  --success: #1c5f3a;
+  --destructive: #a3231a;
+  --warning: #744a00;
+  --ring: #1f2419;
+}
+.dark .lcd {
+  --card: #b9c2a8;
+  --card-foreground: #1f2419;
+  --foreground: #1f2419;
+  --muted-foreground: #454c3a;
+  --border: #a0aa8d;
+  --input: #7c866a;
+  --muted: #a7b094;
+  --primary: #1f2419;
+  --primary-foreground: #b9c2a8;
+  --success: #1f5a38;
+  --destructive: #8f1d14;
+  --warning: #6b4300;
+  --ring: #1f2419;
 }
 
 @theme {
@@ -256,6 +292,9 @@
   .card {
     /* Clear of the sticky top bar when a list is scrolled back to its start. */
     @apply scroll-mt-16 rounded-md border border-border bg-card text-card-foreground shadow-surface;
+  }
+  .lcd {
+    @apply bg-card text-card-foreground;
   }
   .input {
     @apply h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-sm outline-none
