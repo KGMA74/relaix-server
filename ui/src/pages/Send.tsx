@@ -138,7 +138,7 @@ export function SendPage() {
 
   return (
     <>
-      <PageHeader title="Envoyer un SMS" subtitle="Un message, un ou plusieurs destinataires — chacun devient un job distinct." />
+      <PageHeader title="Envoyer un SMS" subtitle="Un message, à un ou plusieurs destinataires." />
 
       <div className="flex flex-wrap items-start gap-5">
         <form

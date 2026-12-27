@@ -7,6 +7,10 @@
 @import "@fontsource/ibm-plex-sans/latin-ext-500.css";
 @import "@fontsource/ibm-plex-sans/latin-600.css";
 @import "@fontsource/ibm-plex-sans/latin-ext-600.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-500.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-ext-500.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-600.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-ext-600.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-ext-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
@@ -18,34 +22,35 @@
  * Two themes, both first-class. The class is set before first paint by the
  * script in index.html; use-theme.ts keeps it in sync afterwards.
  *
- * The look is an instrument's rather than an app's: warm paper or graphite,
- * ink for what you press, hairline rules, near-square corners. Colour is kept
- * for meaning (success / warning / danger / info), so a job status or a device
- * state stands out because nothing else on the page competes with it.
+ * The colour of the network: deep petrol for the frame and for what you press,
+ * a cool ground, white sheets. Status hues (success / warning / danger / info)
+ * are kept for states, so a job or a phone in trouble stands out.
+ * Three voices, one family: Plex Sans Condensed for titles and figures, Plex
+ * Sans for text, Plex Mono only for what is copied or typed (numbers, codes, keys).
  */
 :root {
-  --radius: 0.1875rem;
+  --radius: 0.375rem;
 
-  --background: #f3f1ec;
-  --foreground: #1b1a17;
-  --card: #fbfaf7;
-  --card-foreground: #1b1a17;
-  --popover: #fbfaf7;
-  --popover-foreground: #1b1a17;
+  --background: #eef2f3;
+  --foreground: #10262d;
+  --card: #ffffff;
+  --card-foreground: #10262d;
+  --popover: #ffffff;
+  --popover-foreground: #10262d;
 
-  --primary: #1b1a17;
-  --primary-foreground: #fbfaf7;
-  --secondary: #ebe8e1;
-  --secondary-foreground: #1b1a17;
-  --muted: #ebe8e1;
-  --muted-foreground: #66625a;
-  --accent: #e6e2da;
-  --accent-foreground: #1b1a17;
+  --primary: #12444f;
+  --primary-foreground: #ffffff;
+  --secondary: #e3eaec;
+  --secondary-foreground: #10262d;
+  --muted: #e3eaec;
+  --muted-foreground: #50656d;
+  --accent: #dbe5e8;
+  --accent-foreground: #10262d;
   --destructive: #b3261e;
   --destructive-foreground: #ffffff;
-  --border: #dbd7cd;
-  --input: #c9c4b8;
-  --ring: #1b1a17;
+  --border: #d3dde0;
+  --input: #b4c3c8;
+  --ring: #1d6f80;
 
   --success: #1d6b45;
   --success-foreground: #ffffff;
@@ -54,50 +59,50 @@
   --info: #2c5a8a;
   --info-foreground: #ffffff;
 
-  --sidebar: #ebe8e1;
-  --sidebar-foreground: #66625a;
-  --sidebar-primary: #1b1a17;
-  --sidebar-primary-foreground: #fbfaf7;
-  --sidebar-accent: #dfdbd2;
-  --sidebar-accent-foreground: #1b1a17;
-  --sidebar-border: #d6d1c6;
-  --sidebar-ring: #1b1a17;
+  --sidebar: #123640;
+  --sidebar-foreground: #a9c3ca;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #123640;
+  --sidebar-accent: #1d4a56;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #24505c;
+  --sidebar-ring: #9fd6dd;
 
   /* Chart series, by outcome: the status hues, since the series ARE states. */
   --chart-ok: #1d6b45;
   --chart-flight: #2c5a8a;
   --chart-fail: #b3261e;
-  --chart-grid: #e2ded5;
+  --chart-grid: #e1e8ea;
 
   /* Code samples: a shade under the card, in both themes. */
-  --code: #eeebe4;
+  --code: #e8eef0;
 
   /* Nothing floats but drawers and menus. */
   --surface-shadow: none;
-  --drawer-shadow: -24px 0 48px rgb(27 26 23 / 0.08);
+  --drawer-shadow: -24px 0 48px rgb(16 38 45 / 0.12);
 }
 
 .dark {
-  --background: #141412;
-  --foreground: #e9e6df;
-  --card: #1b1b18;
-  --card-foreground: #e9e6df;
-  --popover: #1e1e1b;
-  --popover-foreground: #e9e6df;
+  --background: #0c191e;
+  --foreground: #e3edef;
+  --card: #13252c;
+  --card-foreground: #e3edef;
+  --popover: #172b33;
+  --popover-foreground: #e3edef;
 
-  --primary: #e9e6df;
-  --primary-foreground: #141412;
-  --secondary: #262622;
-  --secondary-foreground: #e9e6df;
-  --muted: #262622;
-  --muted-foreground: #9c978c;
-  --accent: #2a2a26;
-  --accent-foreground: #e9e6df;
+  --primary: #a5dbe0;
+  --primary-foreground: #0c2a31;
+  --secondary: #1c323a;
+  --secondary-foreground: #e3edef;
+  --muted: #1c323a;
+  --muted-foreground: #94abb2;
+  --accent: #20383f;
+  --accent-foreground: #e3edef;
   --destructive: #f2786c;
   --destructive-foreground: #2a0b08;
-  --border: #2f2e2a;
-  --input: #3d3c37;
-  --ring: #e9e6df;
+  --border: #23393f;
+  --input: #37525a;
+  --ring: #7cc4cc;
 
   --success: #62c08d;
   --success-foreground: #0a2116;
@@ -106,21 +111,21 @@
   --info: #7fb0e0;
   --info-foreground: #0a1a2a;
 
-  --sidebar: #10100e;
-  --sidebar-foreground: #9c978c;
-  --sidebar-primary: #e9e6df;
-  --sidebar-primary-foreground: #141412;
-  --sidebar-accent: #22221f;
-  --sidebar-accent-foreground: #e9e6df;
-  --sidebar-border: #262622;
-  --sidebar-ring: #e9e6df;
+  --sidebar: #0a2129;
+  --sidebar-foreground: #94b1b9;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #0a2129;
+  --sidebar-accent: #153640;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #17343d;
+  --sidebar-ring: #7cc4cc;
 
   --chart-ok: #4fae7c;
   --chart-flight: #6b9fd3;
   --chart-fail: #e8665a;
-  --chart-grid: #2a2a26;
+  --chart-grid: #1d3239;
 
-  --code: #10100e;
+  --code: #0c1b20;
 
   --surface-shadow: none;
   --drawer-shadow: -24px 0 48px rgb(0 0 0 / 0.4);
@@ -128,14 +133,15 @@
 
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
 
-  --text-title: 1.625rem;
-  --text-title--line-height: 2rem;
-  --text-title--letter-spacing: -0.015em;
-  --text-section: 0.6875rem;
-  --text-section--line-height: 1rem;
-  --text-section--letter-spacing: 0.08em;
+  --text-title: 1.875rem;
+  --text-title--line-height: 2.25rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-section: 0.8125rem;
+  --text-section--line-height: 1.125rem;
+  --text-section--letter-spacing: 0;
 }
 
 @theme inline {
@@ -262,6 +268,10 @@
   select.input {
     @apply pr-8;
   }
+  /* A figure read at a glance. */
+  .figure {
+    @apply font-display font-semibold tracking-tight tabular-nums;
+  }
   .label {
     @apply mb-1.5 block text-sm font-medium text-foreground;
   }
@@ -286,7 +296,7 @@
     @apply bg-destructive text-destructive-foreground hover:bg-destructive/90;
   }
   .th {
-    @apply h-9 px-4 text-left align-middle font-mono text-section font-medium uppercase text-muted-foreground;
+    @apply h-9 px-4 text-left align-middle text-section font-medium text-muted-foreground;
   }
   .td {
     @apply px-4 py-3 align-middle text-sm;
@@ -306,6 +316,17 @@
   }
   .animate-page-enter {
     animation: page-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  /* Messages on their way along the relay board's lines. Runs only while some are. */
+  @keyframes relay-flow {
+    to {
+      background-position: 12px 0;
+    }
+  }
+  .relay-flow {
+    background-image: linear-gradient(90deg, currentColor 50%, transparent 50%);
+    background-size: 12px 100%;
+    animation: relay-flow 700ms linear infinite;
   }
   /* The sign-in backdrop: messages hopping between stations. */
   @keyframes relay-hop {
@@ -353,14 +374,15 @@
   .animate-page-enter,
   .animate-form-enter,
   .relay-hop,
+  .relay-flow,
   .relay-blink {
     animation: none;
   }
 }
 
 @layer components {
-  /* A small mono caps label: section names, figure captions, tags. */
+  /* A quiet label: section names, figure captions. */
   .eyebrow {
-    @apply font-mono text-section font-medium text-muted-foreground uppercase;
+    @apply text-section font-medium text-muted-foreground;
   }
 }

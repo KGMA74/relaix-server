@@ -50,12 +50,12 @@ export function Pill({ tone, children, className }: { tone: Tone; children: Reac
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-px font-mono text-[11px] font-medium tracking-wide whitespace-nowrap uppercase",
+        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs leading-4 font-medium whitespace-nowrap",
         TONE_PILL[tone],
         className,
       )}
     >
-      <span className={cn("size-1.5", TONE_DOT[tone])} aria-hidden />
+      <span className={cn("size-1.5 rounded-full", TONE_DOT[tone])} aria-hidden />
       {children}
     </span>
   );
@@ -68,7 +68,7 @@ export function StatusBadge({ status }: { status: JobStatus }) {
 export function Dot({ on, label }: { on: boolean; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-      <span className={cn("size-2", on ? "bg-success" : "bg-muted-foreground/30")} />
+      <span className={cn("size-2 rounded-full", on ? "bg-success" : "bg-muted-foreground/30")} />
       {label}
     </span>
   );
@@ -80,18 +80,18 @@ export function PageHeader({
   actions,
   eyebrow,
 }: {
-  title: string;
-  subtitle?: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
   actions?: ReactNode;
   /** A word above the title that says which part of the console this is. */
   eyebrow?: string;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
-        <h1 className="text-title font-semibold">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+        {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
+        <h1 className="font-display text-title font-semibold text-balance">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {/* On a narrow screen the actions wrap instead of pushing the title out. */}
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -104,7 +104,7 @@ export function CardHeader({ title, description, actions }: { title: ReactNode; 
   return (
     <div className="flex items-center justify-between gap-4 border-b px-4 py-3">
       <div className="min-w-0">
-        <h2 className="eyebrow text-foreground">{title}</h2>
+        <h2 className="text-sm font-semibold">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
       </div>
       {actions}
@@ -146,7 +146,7 @@ export function SignalBars({ level }: { level: number }) {
       {[1, 2, 3, 4].map((i) => (
         <span
           key={i}
-          className={cn("w-1", i <= level ? tone : "bg-muted-foreground/25")}
+          className={cn("w-1 rounded-[1px]", i <= level ? tone : "bg-muted-foreground/25")}
           style={{ height: 3 + i * 3 }}
         />
       ))}

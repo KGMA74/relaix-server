@@ -95,7 +95,7 @@ export function AutomationFlow({ automation: a, device }: { automation: Automati
 
 export function FlowStep({ icon: Icon, kind, title, accent, children }: { icon: LucideIcon; kind: string; title: string; accent?: boolean; children?: ReactNode }) {
   return (
-    <li className={cn("list-none rounded-md border bg-card p-3", accent && "border-l-[3px] border-l-foreground")}>
+    <li className={cn("list-none rounded-md border bg-card p-3", accent && "border-primary-line bg-primary-soft")}>
       <div className="flex items-center gap-2">
         <span className="inline-flex size-7 shrink-0 items-center justify-center border border-input" aria-hidden>
           <Icon className="size-3.5" />
@@ -115,7 +115,7 @@ export function FlowLink({ label }: { label?: string }) {
   return (
     <li className="flex list-none flex-col items-center py-1 text-muted-foreground" aria-hidden>
       <span className="h-3 w-px bg-border" />
-      {label && <span className="font-mono text-[10px] uppercase">{label}</span>}
+      {label && <span className="text-xs">{label}</span>}
       <ArrowDown className="size-3.5" />
     </li>
   );

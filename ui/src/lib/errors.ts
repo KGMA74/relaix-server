@@ -46,6 +46,8 @@ const MESSAGES: Record<string, string> = {
   invalid_scopes: "Une des permissions choisies n'existe pas.",
   missing_name: "Donnez-lui un nom.",
 
+  trial_limit: "Limite du compte d'essai atteinte. Passez au compte standard pour aller plus loin.",
+
   // Payments (Relaix Cloud)
   not_pending: "Ce lien n'attend plus de paiement.",
   trans_id_used: "Cet ID de transaction a déjà servi pour un autre paiement.",
@@ -60,7 +62,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Codes whose English message carries the useful detail (which field, which rule). */
-const DETAIL_MATTERS = new Set(["invalid_policy", "invalid_request", "invalid_json", "weak_password", "invalid_automation", "invalid_template", "invalid_params"]);
+const DETAIL_MATTERS = new Set(["invalid_policy", "invalid_request", "invalid_json", "weak_password", "invalid_automation", "invalid_template", "invalid_params", "trial_limit"]);
 
 export interface Explained {
   /** The sentence to show. */

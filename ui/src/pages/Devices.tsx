@@ -145,7 +145,7 @@ function DeviceCard({ device: d }: { device: Device }) {
     <article className="card flex flex-col overflow-hidden" aria-label={`${d.label || "Sans nom"}, ${state.label.toLowerCase()}`}>
       {d.enabled && !d.connected && (
         <div className="flex items-center gap-2 border-b border-danger-line bg-danger-soft px-5 py-2 text-[13px]">
-          <span className="size-1.5 bg-destructive" aria-hidden />
+          <span className="size-1.5 rounded-full bg-destructive" aria-hidden />
           <span className="font-medium text-destructive">
             Hors ligne{d.lastSeenAt ? ` depuis ${formatRelative(d.lastSeenAt).replace(/^il y a /, "")}` : ""}
           </span>
@@ -237,7 +237,7 @@ function DeviceCard({ device: d }: { device: Device }) {
                   <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                     <span className="truncate">{sim.carrier || sim.displayName || "Opérateur inconnu"}</span>
                     {sim.phoneNumber && <span className="font-mono text-muted-foreground">{sim.phoneNumber}</span>}
-                    {sim.isDefaultSms && <span className="font-mono text-[11px] text-muted-foreground uppercase">par défaut</span>}
+                    {sim.isDefaultSms && <span className="text-xs text-muted-foreground">par défaut</span>}
                     {simPolicy?.disabled && <span className="text-xs text-muted-foreground">désactivée</span>}
                   </span>
                   <SignalBars level={sim.signalStrength} />
@@ -249,7 +249,7 @@ function DeviceCard({ device: d }: { device: Device }) {
                     {cap ? ` / ${cap}` : ""} en 1 h
                   </span>
                   <span
-                    className={cn("size-2", sim.simReady ? "bg-success" : "bg-muted-foreground/30")}
+                    className={cn("size-2 rounded-full", sim.simReady ? "bg-success" : "bg-muted-foreground/30")}
                     aria-label={sim.simReady ? "SIM prête" : "SIM indisponible"}
                   />
                 </div>

@@ -98,7 +98,7 @@ function Nav({ groups }: { groups: NavGroup[] }) {
     <>
       {groups.map((group) => (
         <SidebarGroup key={group.label}>
-          <SidebarGroupLabel className="font-mono text-section text-sidebar-foreground/80 uppercase">{group.label}</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-section text-sidebar-foreground/80">{group.label}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {group.items.map((item) => (
@@ -107,15 +107,13 @@ function Nav({ groups }: { groups: NavGroup[] }) {
                     asChild
                     isActive={isActive(pathname, item)}
                     tooltip={item.label}
-                    // The active row: an ink rule on its left edge.
-                    className="h-8 rounded-sm data-[active=true]:font-medium data-[active=true]:shadow-[inset_2px_0_0_var(--foreground)]"
+                    className="h-9 rounded-md data-[active=true]:font-medium"
                   >
                     <NavLink to={item.to} end={item.end} onClick={() => isMobile && setOpenMobile(false)}>
                       <item.icon aria-hidden />
                       <span>{item.label}</span>
                       {item.to === "/devices" && offline && (
-                        <span className="ml-auto inline-flex shrink-0 items-center gap-1 font-mono text-[11px] leading-5 font-medium text-destructive group-data-[collapsible=icon]:hidden">
-                          <span className="size-1.5 bg-destructive" aria-hidden />
+                        <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-sidebar-border px-2 text-xs leading-5 font-medium text-[#ffb4a8] group-data-[collapsible=icon]:hidden">
                           {offline}
                         </span>
                       )}
@@ -144,8 +142,8 @@ function MobileTabs({ groups }: { groups: NavGroup[] }) {
   const inTabs = tabs.some((t) => isActive(pathname, t));
   const tab = (active: boolean) =>
     cn(
-      "flex h-14 flex-col items-center justify-center gap-1 font-mono text-[10px] font-medium uppercase transition-colors",
-      active ? "text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground",
+      "flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+      active ? "text-primary [&_svg]:stroke-[2.25]" : "text-muted-foreground",
     );
   return (
     <nav aria-label="Navigation" className="grid shrink-0 grid-cols-5 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -174,9 +172,9 @@ function LiveIndicator() {
   return (
     <span
       title="Flux d'événements coupé : actualisation périodique en attendant de le rétablir."
-      className="hidden h-7 items-center gap-2 px-1 font-mono text-[11px] font-medium tracking-wide text-warning uppercase sm:inline-flex"
+      className="hidden h-7 items-center gap-2 px-1 text-xs font-medium text-warning sm:inline-flex"
     >
-      <span aria-hidden className="size-[7px] bg-warning" />
+      <span aria-hidden className="size-[7px] rounded-full bg-warning" />
       Temps réel coupé
     </span>
   );
@@ -221,7 +219,28 @@ export interface LayoutProps {
   extraGroups?: NavGroup[];
   footer?: ReactNode;
   /** Who is signed in, in the sidebar's foot. Omitted: the operator, by API key. */
-  user?: { name: string; role?: string };
+  user?: { name: string; role?: string; picture?: string };
+}
+
+/**
+ * The person's picture, or their initial. The initial also stands in when the
+ * picture cannot be loaded, so a broken address never shows a broken image.
+ */
+function Avatar({ name, picture }: { name: string; picture?: string }) {
+  // The address that failed, not a flag: a new picture gets its own try.
+  const [failed, setFailed] = useState<string>();
+  return (
+    <span
+      aria-hidden
+      className="inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sidebar-accent text-[13px] font-medium text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden"
+    >
+      {picture && picture !== failed ? (
+        <img src={picture} alt="" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setFailed(picture)} />
+      ) : (
+        name.charAt(0).toUpperCase()
+      )}
+    </span>
+  );
 }
 
 export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = {}) {
@@ -244,14 +263,14 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
               <SidebarMenuButton size="lg" asChild tooltip={name}>
                 <NavLink to="/">
                   {/* A relay: two stations and the hop between them. */}
-                  <span className="inline-flex size-8 shrink-0 items-center justify-center border border-foreground text-foreground" aria-hidden>
+                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-[#123640]" aria-hidden>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square">
                       <path d="M4 18V9M20 18V6M4 9l8 5 8-8" />
                     </svg>
                   </span>
                   <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate font-mono text-[15px] font-medium tracking-tight lowercase">{name}</span>
-                    <span className="truncate font-mono text-[10.5px] text-sidebar-foreground/70 uppercase">{brand?.tagline ?? "Passerelle SMS"}</span>
+                    <span className="truncate font-display text-[17px] font-semibold text-white">{name}</span>
+                    <span className="truncate text-xs text-sidebar-foreground">{brand?.tagline ?? "Passerelle SMS"}</span>
                   </div>
                 </NavLink>
               </SidebarMenuButton>
@@ -264,7 +283,7 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
             <button
               type="button"
               onClick={() => setSearching(true)}
-              className="flex h-8 w-full items-center gap-2 rounded-sm border border-sidebar-border bg-background px-2.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+              className="flex h-8 w-full items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/50 px-2.5 text-[13px] text-sidebar-foreground transition-colors hover:text-sidebar-accent-foreground"
             >
               <Search className="size-[15px]" aria-hidden />
               Rechercher…
@@ -278,19 +297,14 @@ export function Layout({ brand, extraGroups = [], footer, user }: LayoutProps = 
           {footer}
           {/* Who is signed in, and the way out. Folded, only the way out. */}
           <div className="-mx-2 -mb-2 flex items-center gap-2.5 border-t border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:mx-0 group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:p-0">
-            <span
-              aria-hidden
-              className="inline-flex size-8 shrink-0 items-center justify-center border border-input font-mono text-[13px] font-medium group-data-[collapsible=icon]:hidden"
-            >
-              {(user?.name ?? "O").charAt(0).toUpperCase()}
-            </span>
+            <Avatar name={user?.name || "O"} picture={user?.picture} />
             <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-              <span className="truncate text-[13px] font-medium" title={user?.name}>
+              <span className="truncate text-[13px] font-medium text-sidebar-accent-foreground" title={user?.name}>
                 {user?.name ?? "Opérateur"}
               </span>
-              <span className="truncate font-mono text-[11px] text-muted-foreground uppercase">{user?.role ?? "Clé API"}</span>
+              <span className="truncate text-xs text-sidebar-foreground">{user?.role ?? "Clé API"}</span>
             </span>
-            <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label="Se déconnecter" title="Se déconnecter">
+            <Button variant="ghost" size="icon-sm" className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground dark:hover:bg-sidebar-accent" onClick={signOut} aria-label="Se déconnecter" title="Se déconnecter">
               <LogOut aria-hidden />
             </Button>
           </div>

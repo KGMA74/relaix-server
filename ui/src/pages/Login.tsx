@@ -34,7 +34,7 @@ export function LoginPage() {
         <div className="mb-6 flex items-center gap-3">
           <img src="/ui/favicon.svg" alt="" className="size-10" />
           <div>
-            <h1 className="font-mono text-2xl font-medium tracking-tight lowercase">relaix</h1>
+            <h1 className="font-display text-2xl font-semibold tracking-tight">Relaix</h1>
             <p className="eyebrow">Passerelle SMS — console</p>
           </div>
         </div>
