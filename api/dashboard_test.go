@@ -116,6 +116,25 @@ func TestNoDashboardWithoutUI(t *testing.T) {
 	}
 }
 
+func TestDashboardImgSrcTakesOnlyPlainOrigins(t *testing.T) {
+	h := newHarness(t, Options{
+		APIKey: testAPIKey, UI: dashboardFS(),
+		UIImgSrc: []string{"https://pictures.example.com", "https://evil.example; script-src *", "*", "http://example.com", "https://a.example/path"},
+	})
+	csp := get(h.handler, "/ui/").Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "img-src 'self' https://pictures.example.com data:;") {
+		t.Errorf("CSP = %q, want the picture origin allowed", csp)
+	}
+	if !strings.Contains(csp, "connect-src 'self';") {
+		t.Errorf("CSP = %q, an image origin must not become one the page may call", csp)
+	}
+	for _, bad := range []string{"evil", "script-src", "http://example.com", "/path", " * "} {
+		if strings.Contains(csp, bad) {
+			t.Errorf("CSP = %q, must not contain %q", csp, bad)
+		}
+	}
+}
+
 func TestDashboardConnectSrcTakesOnlyPlainOrigins(t *testing.T) {
 	h := newHarness(t, Options{
 		APIKey: testAPIKey, UI: dashboardFS(),

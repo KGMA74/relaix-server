@@ -89,6 +89,8 @@ type Extensions struct {
 	UI fs.FS
 	// UIConnectSrc: see api.Options.
 	UIConnectSrc []string
+	// UIImgSrc: see api.Options.
+	UIImgSrc []string
 }
 
 // Extend builds the extensions once the database is ready, before anything
@@ -230,6 +232,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger, extend Ext
 		PublicURL:      cfg.PublicURL,
 		UI:             dashboard,
 		UIConnectSrc:   ext.UIConnectSrc,
+		UIImgSrc:       ext.UIImgSrc,
 		Events:         broker,
 		Pinger:         st,
 		Logger:         logger,

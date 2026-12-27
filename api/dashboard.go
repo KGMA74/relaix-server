@@ -44,7 +44,7 @@ func (s *Server) dashboard(fsys fs.FS) http.Handler {
 	// The embedded files have no meaningful mtime; the process start stands in,
 	// so a conditional request still revalidates after a redeploy.
 	started := s.opts.Now()
-	csp := dashboardPolicy(s.opts.UIConnectSrc)
+	csp := dashboardPolicy(s.opts.UIConnectSrc, s.opts.UIImgSrc)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", csp)
@@ -95,10 +95,22 @@ func (s *Server) dashboard(fsys fs.FS) http.Handler {
 	})
 }
 
-// dashboardPolicy is dashboardCSP with extra origins the page may connect to.
-// Only plain origins are taken (scheme://host[:port], https, or http on
+// dashboardPolicy is dashboardCSP with extra origins the page may connect to,
+// and others it may show images from.
+func dashboardPolicy(connect, img []string) string {
+	csp := dashboardCSP
+	if ok := plainOrigins(connect); ok != "" {
+		csp = strings.Replace(csp, "connect-src 'self'", "connect-src 'self' "+ok, 1)
+	}
+	if ok := plainOrigins(img); ok != "" {
+		csp = strings.Replace(csp, "img-src 'self'", "img-src 'self' "+ok, 1)
+	}
+	return csp
+}
+
+// plainOrigins joins the usable origins of extra with spaces. Only plain origins are taken (scheme://host[:port], https, or http on
 // localhost): a value that could add a directive or a wildcard is dropped.
-func dashboardPolicy(extra []string) string {
+func plainOrigins(extra []string) string {
 	var ok []string
 	for _, o := range extra {
 		u, err := url.Parse(o)
@@ -110,8 +122,5 @@ func dashboardPolicy(extra []string) string {
 		}
 		ok = append(ok, u.Scheme+"://"+u.Host)
 	}
-	if len(ok) == 0 {
-		return dashboardCSP
-	}
-	return strings.Replace(dashboardCSP, "connect-src 'self'", "connect-src 'self' "+strings.Join(ok, " "), 1)
+	return strings.Join(ok, " ")
 }

@@ -91,6 +91,9 @@ type Options struct {
 	// single sign-on provider's, say. Origins only (https://host); anything
 	// else is ignored.
 	UIConnectSrc []string
+	// UIImgSrc adds origins the dashboard may show images from (img-src): where
+	// a single sign-on provider keeps profile pictures, say. Same rule.
+	UIImgSrc []string
 
 	// Events feeds GET /events. Nil leaves the stream open but silent, which
 	// is all the API tests that do not exercise it need.
