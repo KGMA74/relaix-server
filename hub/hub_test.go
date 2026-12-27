@@ -422,6 +422,16 @@ func TestListReady(t *testing.T) {
 			want: false,
 		},
 		{
+			name: "battery low, but above the stop level",
+			health: func() *store.DeviceHealth {
+				h := healthy()
+				h.BatteryLevel = 6
+				h.IsCharging = false
+				return h
+			}(),
+			want: true,
+		},
+		{
 			name: "battery low but charging",
 			health: func() *store.DeviceHealth {
 				h := healthy()
@@ -435,7 +445,7 @@ func TestListReady(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			h, _, ctx := start(t, Options{MinBattery: 15})
+			h, _, ctx := start(t, Options{})
 			id := uuid.New()
 			if _, err := h.Register(ctx, id, tc.health); err != nil {
 				t.Fatalf("Register: %v", err)
@@ -447,6 +457,42 @@ func TestListReady(t *testing.T) {
 			}
 			if got := len(ready) == 1; got != tc.want {
 				t.Errorf("ready = %v, want %v (got %d devices)", got, tc.want, len(ready))
+			}
+		})
+	}
+}
+
+// Whoever looks at the fleet is told why a connected phone takes no work, and
+// which phones are only a last resort.
+func TestSnapshotSaysWhyADeviceTakesNoWork(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(*store.DeviceHealth)
+		want Blocker
+		low  bool
+	}{
+		{"healthy", func(*store.DeviceHealth) {}, "", false},
+		{"no SIM", func(h *store.DeviceHealth) { h.SimReady = false }, BlockerSim, false},
+		{"no permission", func(h *store.DeviceHealth) { h.PermissionsOK = false }, BlockerPermissions, false},
+		{"no signal", func(h *store.DeviceHealth) { h.SignalStrength = 0 }, BlockerSignal, false},
+		{"13 %, unplugged", func(h *store.DeviceHealth) { h.BatteryLevel, h.IsCharging = 13, false }, "", true},
+		{"5 %, unplugged", func(h *store.DeviceHealth) { h.BatteryLevel, h.IsCharging = 5, false }, BlockerBattery, true},
+		{"5 %, charging", func(h *store.DeviceHealth) { h.BatteryLevel, h.IsCharging = 5, true }, "", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h, _, ctx := start(t, Options{})
+			health := healthy()
+			tc.edit(health)
+			if _, err := h.Register(ctx, uuid.New(), health); err != nil {
+				t.Fatalf("Register: %v", err)
+			}
+			got, err := h.ListConnected(ctx)
+			if err != nil || len(got) != 1 {
+				t.Fatalf("ListConnected = %d devices, %v", len(got), err)
+			}
+			if got[0].Blocker != tc.want || got[0].LowBattery != tc.low {
+				t.Errorf("blocker %q, low battery %v; want %q, %v", got[0].Blocker, got[0].LowBattery, tc.want, tc.low)
 			}
 		})
 	}

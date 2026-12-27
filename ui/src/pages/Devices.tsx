@@ -7,6 +7,7 @@ import type { Device } from "../api/types";
 import { ConfirmDialog, Empty, ErrorNote, Modal, ModalActions, PageHeader, Pill, SignalBars, type Tone } from "../components/common";
 import { PolicyDialog } from "../components/PolicyDialog";
 import { formatDateTime, formatRelative, shortId } from "../lib/format";
+import { batteryLow, blockerOf, type Blocker } from "../lib/readiness";
 import { useLiveEvent, usePollInterval } from "@/lib/live";
 import { cn } from "@/lib/utils";
 
@@ -127,6 +128,7 @@ function DeviceCard({ device: d }: { device: Device }) {
   });
 
   const h = d.health;
+  const blocker = blockerOf(d);
   const state: { tone: Tone; label: string } = !d.enabled
     ? { tone: "neutral", label: "Désactivé" }
     : d.circuit?.state === "open"
@@ -178,7 +180,13 @@ function DeviceCard({ device: d }: { device: Device }) {
         </div>
       </div>
 
-      {d.enabled && d.circuit && <CircuitNote circuit={d.circuit} />}
+      {d.enabled && d.circuit ? (
+        <CircuitNote circuit={d.circuit} />
+      ) : blocker ? (
+        <BlockerNote {...blocker} />
+      ) : (
+        d.ready && batteryLow(d) && <BlockerNote short="Batterie faible" fix="Il envoie encore, mais après vos autres téléphones. Branchez-le." />
+      )}
 
       {!d.enabled && (
         <div className="mx-5 mb-4 flex items-center gap-3 rounded-md border border-dashed bg-muted/40 px-3 py-2 text-sm">
@@ -321,6 +329,16 @@ function DeviceCard({ device: d }: { device: Device }) {
         />
       )}
     </article>
+  );
+}
+
+/** What keeps a phone from sending, or will soon, and what to do about it. */
+function BlockerNote({ short, fix }: Blocker) {
+  return (
+    <div className="mx-5 mb-4 rounded-md border border-warning-line bg-warning-soft px-3 py-2 text-sm">
+      <p className="font-medium text-warning">{short}</p>
+      <p className="mt-0.5 text-muted-foreground">{fix}</p>
+    </div>
   );
 }
 

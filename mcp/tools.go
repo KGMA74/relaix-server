@@ -697,7 +697,7 @@ var pagingSchema = obj{"type": "object", "additionalProperties": false, "require
 
 var toolDefinitions = []obj{
 	tool("list_devices", "List phones",
-		"The account's phones: connected and ready or not, SIMs (subscriptionId, carrier, number), capabilities "+
+		"The account's phones: connected and ready or not (notReadyReason says why not), SIMs (subscriptionId, carrier, number), capabilities "+
 			"(ussd, ussd_menu, inbound_sms, automations…), usage and how many automations each has.",
 		schema(obj{}), true, false),
 	tool("send_sms", "Send SMS",

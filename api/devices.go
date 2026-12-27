@@ -138,9 +138,12 @@ type deviceResponse struct {
 	Enabled     bool   `json:"enabled"`
 	Connected   bool   `json:"connected"`
 	Ready       bool   `json:"ready"`
-	Model       string `json:"model,omitempty"`
-	OSVersion   string `json:"osVersion,omitempty"`
-	Carrier     string `json:"carrier,omitempty"`
+	// NotReadyReason says why an enabled, connected device takes no work: one
+	// of hub.Blocker's values. Absent for a ready one, and for one that is off.
+	NotReadyReason string `json:"notReadyReason,omitempty"`
+	Model          string `json:"model,omitempty"`
+	OSVersion      string `json:"osVersion,omitempty"`
+	Carrier        string `json:"carrier,omitempty"`
 	// Sims lists the subscriptionId values valid for this device's
 	// subscriptionId on POST /send. Empty on a single-SIM phone, or one that
 	// has never registered — PhoneNumber and Carrier above already describe
@@ -332,6 +335,9 @@ func (s *Server) handleListDevices(w http.ResponseWriter, r *http.Request) {
 			Capabilities: nonNilStrings(d.Capabilities),
 			Policy:       d.Policy,
 			AvailableNow: d.Policy.Availability.Open(now, d.TimeZone),
+		}
+		if online && d.Enabled && !resp.Ready {
+			resp.NotReadyReason = string(conn.Blocker)
 		}
 		if u := usage[d.ID]; u != nil {
 			resp.Usage = *u

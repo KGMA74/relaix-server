@@ -76,7 +76,26 @@ type DeviceState struct {
 	// Circuit is the device's failure breaker (see breaker.go). Closed for a
 	// device in the rotation.
 	Circuit Circuit
+	// Blocker is why the device takes no work; empty for a ready one.
+	Blocker Blocker
+	// LowBattery marks a device to use only when no other can (Options.LowBattery).
+	LowBattery bool
 }
+
+// Blocker names what keeps a connected device from taking work. The values are
+// part of the API (deviceResponse.NotReadyReason): people are told why.
+type Blocker string
+
+const (
+	BlockerBusy        Blocker = "busy"        // not reading its stream
+	BlockerFailures    Blocker = "failures"    // set aside by its breaker
+	BlockerSilent      Blocker = "silent"      // no heartbeat lately
+	BlockerNoHealth    Blocker = "no_health"   // has not reported its state yet
+	BlockerSim         Blocker = "sim"         // no usable SIM
+	BlockerPermissions Blocker = "permissions" // SMS permission missing
+	BlockerSignal      Blocker = "signal"      // no network
+	BlockerBattery     Blocker = "battery"     // at or under StopBattery, unplugged
+)
 
 // Options configures a Hub. The zero value is usable; each field falls back to
 // a documented default.
@@ -93,10 +112,14 @@ type Options struct {
 	// a healthy phone. Default 8.
 	OutboundBuffer int
 
-	// MinBattery is the level below which an unplugged device is not ready.
-	// Sending on a dying battery risks the agent being killed mid-job.
-	// Default 15.
-	MinBattery int
+	// LowBattery is the level below which an unplugged device is only used
+	// when no other can take the job: it still sends, but a phone with charge
+	// left goes first. Default 15.
+	LowBattery int
+
+	// StopBattery is the level at which an unplugged device stops taking work:
+	// the agent could be killed mid-job, and the message lost. Default 5.
+	StopBattery int
 
 	// BreakerThreshold is how many failed jobs in a row set a device aside
 	// (see breaker.go). Default 5; negative turns the breaker off.
@@ -125,8 +148,11 @@ func (o *Options) withDefaults() {
 	if o.OutboundBuffer <= 0 {
 		o.OutboundBuffer = 8
 	}
-	if o.MinBattery <= 0 {
-		o.MinBattery = 15
+	if o.LowBattery <= 0 {
+		o.LowBattery = 15
+	}
+	if o.StopBattery <= 0 {
+		o.StopBattery = 5
 	}
 	if o.BreakerThreshold == 0 {
 		o.BreakerThreshold = 5
@@ -183,6 +209,8 @@ func (h *Hub) snapshot(e *entry) DeviceState {
 	} else {
 		s.Circuit = Circuit{State: CircuitClosed}
 	}
+	s.Blocker = h.blocker(e, h.opts.Now())
+	s.LowBattery = e.health != nil && !e.health.IsCharging && e.health.BatteryLevel < h.opts.LowBattery
 	return s
 }
 
@@ -455,7 +483,7 @@ func (h *Hub) ListReady(ctx context.Context) ([]DeviceState, error) {
 	err := h.do(ctx, func(devices map[uuid.UUID]*entry) {
 		out = make([]DeviceState, 0, len(devices))
 		for _, e := range devices {
-			if h.ready(e, now) {
+			if h.blocker(e, now) == "" {
 				out = append(out, h.snapshot(e))
 			}
 		}
@@ -463,35 +491,36 @@ func (h *Hub) ListReady(ctx context.Context) ([]DeviceState, error) {
 	return out, err
 }
 
-// ready judges one entry. Called only from the Run goroutine.
-func (h *Hub) ready(e *entry, now time.Time) bool {
+// blocker judges one entry: what keeps it from working, or "" when it is
+// ready. Called only from the Run goroutine.
+func (h *Hub) blocker(e *entry, now time.Time) Blocker {
 	if e.busy {
-		return false
+		return BlockerBusy
 	}
 	if b := h.breakers[e.deviceID]; b != nil && !b.allows(h.opts.BreakerThreshold, h.opts.BreakerTrialTimeout, now) {
-		return false
+		return BlockerFailures
 	}
 	if now.Sub(e.lastSeenAt) > h.opts.HeartbeatTTL {
-		return false
+		return BlockerSilent
 	}
 	// A connected device that has never reported health is not assumed fit:
 	// until it says otherwise we do not know whether it has a SIM, permissions
 	// or signal, and finding out by losing an SMS is the expensive way.
 	if e.health == nil {
-		return false
+		return BlockerNoHealth
 	}
 	h2 := e.health
 	switch {
 	case !h2.SimReady:
-		return false
+		return BlockerSim
 	case !h2.PermissionsOK:
-		return false
+		return BlockerPermissions
 	case h2.SignalStrength <= 0:
-		return false
-	case !h2.IsCharging && h2.BatteryLevel < h.opts.MinBattery:
-		return false
+		return BlockerSignal
+	case !h2.IsCharging && h2.BatteryLevel <= h.opts.StopBattery:
+		return BlockerBattery
 	}
-	return true
+	return ""
 }
 
 func copyHealth(h *store.DeviceHealth) *store.DeviceHealth {

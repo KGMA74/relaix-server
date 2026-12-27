@@ -127,6 +127,8 @@ export interface Device {
   enabled: boolean;
   connected: boolean;
   ready: boolean;
+  /** Why an enabled, connected phone takes no message (hub.Blocker). */
+  notReadyReason?: "busy" | "failures" | "silent" | "no_health" | "sim" | "permissions" | "signal" | "battery";
   model?: string;
   osVersion?: string;
   carrier?: string;

@@ -560,10 +560,20 @@ func (s *Scheduler) decideUSSD(
 }
 
 // pick chooses the least-loaded ready device, starting from a rotating offset
-// so that ties do not always resolve to the same phone.
+// so that ties do not always resolve to the same phone. A phone low on battery
+// is picked only when every other one is too.
 func (s *Scheduler) pick(ready []hub.DeviceState, used map[uuid.UUID]int) (uuid.UUID, bool) {
 	if len(ready) == 0 {
 		return uuid.Nil, false
+	}
+	charged := make([]hub.DeviceState, 0, len(ready))
+	for _, d := range ready {
+		if !d.LowBattery {
+			charged = append(charged, d)
+		}
+	}
+	if len(charged) > 0 {
+		ready = charged
 	}
 
 	best, bestLoad := uuid.Nil, -1

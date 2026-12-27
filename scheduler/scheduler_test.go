@@ -411,6 +411,39 @@ func TestLoadIsSpreadAcrossReadyDevices(t *testing.T) {
 	}
 }
 
+// A phone low on battery is a last resort: the others go first, but alone it
+// still sends.
+func TestLowBatteryIsUsedLast(t *testing.T) {
+	st := storetest.New()
+	low, charged := phone(st), phone(st)
+	h := newFakeHub(low, charged)
+	h.ready[0].LowBattery = true
+	s := newScheduler(t, st, h, Options{})
+	send := func(n int) {
+		t.Helper()
+		for range n {
+			st.SeedJob(&store.Job{Recipient: "+1", Body: "x", Mode: store.ModeQueued})
+		}
+		if err := s.Tick(context.Background()); err != nil {
+			t.Fatalf("Tick: %v", err)
+		}
+	}
+
+	send(4)
+	if got := len(h.sentTo(charged)); got != 4 {
+		t.Errorf("the charged phone got %d jobs, want all 4", got)
+	}
+	if got := len(h.sentTo(low)); got != 0 {
+		t.Errorf("the low phone got %d jobs while another could send", got)
+	}
+
+	h.ready = h.ready[:1]
+	send(2)
+	if got := len(h.sentTo(low)); got != 2 {
+		t.Errorf("alone, the low phone got %d jobs, want 2", got)
+	}
+}
+
 func TestBatchSizeBoundsOneTick(t *testing.T) {
 	st := storetest.New()
 	h := newFakeHub(phone(st))
