@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Inbox, Loader2, RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 import { api, type JobQuery } from "../api/client";
 import { JOB_STATUSES, TERMINAL_STATUSES, type Job, type JobStatus } from "../api/types";
 import { ConfirmDialog, Empty, ErrorNote, Modal, ModalActions, PageHeader, STATUS_LABEL, StatusBadge } from "../components/common";
+import { PAGE_SIZE, Pager, useCursorPages } from "../components/Pager";
+import { useArrivals } from "../components/RelayFlow";
 import { formatDateTime, localInputToISO, shortId } from "../lib/format";
 import { usePollInterval } from "@/lib/live";
-
-const PAGE_SIZE = 50;
 
 export function HistoryPage() {
   // Filters live in the URL, so a filtered view can be reloaded, bookmarked or
@@ -46,14 +46,16 @@ export function HistoryPage() {
     return d?.label || shortId(id);
   };
 
-  const jobs = useInfiniteQuery({
-    queryKey: ["jobs", "history", filter],
-    queryFn: ({ pageParam }) => api.listJobs({ ...filter, cursor: pageParam }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor,
+  const pages = useCursorPages(JSON.stringify(filter));
+  const jobs = useQuery({
+    queryKey: ["jobs", "history", filter, pages.cursor],
+    queryFn: () => api.listJobs({ ...filter, cursor: pages.cursor }),
+    // The page being left stays in view until the next one is there.
+    placeholderData: keepPreviousData,
   });
 
-  const rows = jobs.data?.pages.flatMap((p) => p.jobs) ?? [];
+  const rows = jobs.data?.jobs ?? [];
+  const arrived = useArrivals(jobs.isPlaceholderData ? undefined : jobs.data?.jobs.map((j) => j.jobId), JSON.stringify([filter, pages.cursor]));
   // The open job lives in the URL too, so the overview can link straight to one.
   const selectedId = params.get("job");
   const selected = rows.find((j) => j.jobId === selectedId);
@@ -144,7 +146,7 @@ export function HistoryPage() {
         {/* A phone gets a list: number and status on a line, the message under it. */}
         <ul className="divide-y md:hidden">
           {rows.map((j) => (
-            <li key={j.jobId}>
+            <li key={j.jobId} className={cn(arrived(j.jobId) && "row-arrive")}>
               <button
                 type="button"
                 onClick={() => setFilter("job", j.jobId)}
@@ -187,6 +189,7 @@ export function HistoryPage() {
                   // The row open in the drawer keeps an accent edge, so the eye finds it again.
                   className={cn(
                     "cursor-pointer transition-colors hover:bg-row-hover",
+                    arrived(j.jobId) && "row-arrive",
                     j.jobId === selectedId && "bg-primary-soft shadow-[inset_2px_0_0_var(--primary)]",
                   )}
                 >
@@ -212,15 +215,15 @@ export function HistoryPage() {
         {jobs.isLoading && (
           <Empty icon={<Loader2 className="animate-spin" />}>Chargement…</Empty>
         )}
+        <Pager
+          page={pages.page}
+          count={rows.length}
+          hasNext={!!jobs.data?.nextCursor}
+          prev={pages.prev}
+          next={() => pages.next(jobs.data?.nextCursor)}
+          busy={jobs.isPlaceholderData}
+        />
       </div>
-
-      {jobs.hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <button className="btn-secondary" onClick={() => jobs.fetchNextPage()} disabled={jobs.isFetchingNextPage}>
-            {jobs.isFetchingNextPage ? "Chargement…" : "Charger plus"}
-          </button>
-        </div>
-      )}
 
       {selectedId && (
         <JobDetail jobId={selectedId} initial={selected} deviceLabel={deviceLabel} onClose={() => setFilter("job", "")} />

@@ -1,11 +1,10 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Inbox, Loader2, MessageSquareText, RefreshCw } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { api, type InboxQuery } from "../api/client";
 import { Empty, ErrorNote, PageHeader, Pill } from "../components/common";
+import { PAGE_SIZE, Pager, useCursorPages } from "../components/Pager";
 import { formatDateTime, shortId } from "../lib/format";
-
-const PAGE_SIZE = 50;
 
 export function InboxPage() {
   const [params, setParams] = useSearchParams();
@@ -28,13 +27,14 @@ export function InboxPage() {
 
   const filter: InboxQuery = { deviceId: deviceId || undefined, sender: sender || undefined, limit: PAGE_SIZE };
   // Refreshed by the live stream on every sms.received.
-  const inbox = useInfiniteQuery({
-    queryKey: ["inbox", filter],
-    queryFn: ({ pageParam }) => api.listInbox({ ...filter, cursor: pageParam }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor,
+  const pages = useCursorPages(JSON.stringify(filter));
+  const inbox = useQuery({
+    queryKey: ["inbox", filter, pages.cursor],
+    queryFn: () => api.listInbox({ ...filter, cursor: pages.cursor }),
+    // The page being left stays in view until the next one is there.
+    placeholderData: keepPreviousData,
   });
-  const rows = inbox.data?.pages.flatMap((p) => p.messages) ?? [];
+  const rows = inbox.data?.messages ?? [];
 
   return (
     <>
@@ -155,15 +155,16 @@ export function InboxPage() {
           </Empty>
         )}
         {inbox.isLoading && <Empty icon={<Loader2 className="animate-spin" />}>Chargement…</Empty>}
+        <Pager
+          page={pages.page}
+          count={rows.length}
+          hasNext={!!inbox.data?.nextCursor}
+          prev={pages.prev}
+          next={() => pages.next(inbox.data?.nextCursor)}
+          busy={inbox.isPlaceholderData}
+        />
       </div>
 
-      {inbox.hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <button className="btn-secondary" onClick={() => inbox.fetchNextPage()} disabled={inbox.isFetchingNextPage}>
-            {inbox.isFetchingNextPage ? "Chargement…" : "Charger plus"}
-          </button>
-        </div>
-      )}
     </>
   );
 }

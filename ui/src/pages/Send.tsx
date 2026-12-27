@@ -3,10 +3,12 @@ import { AlertTriangle, ChevronDown, History, Loader2, Send, SquarePen, X } from
 import { useMemo, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import type { Device, Job, JobMode, SendRequest } from "../api/types";
+import { TERMINAL_STATUSES, type Device, type Job, type JobMode, type SendRequest } from "../api/types";
 import { CardHeader, ErrorNote, PageHeader, StatusBadge } from "../components/common";
+import { JobTrack } from "../components/RelayFlow";
 import { CopyButton } from "../components/CopyButton";
 import { curlFor } from "../lib/curl";
+import { usePollInterval } from "@/lib/live";
 import { cn } from "@/lib/utils";
 import { localInputToISO, shortId } from "../lib/format";
 import { countSegments, isE164, parseRecipients } from "../lib/sms";
@@ -347,13 +349,12 @@ export function SendPage() {
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-4 lg:sticky lg:top-0">
           {created.length > 0 && (
             <section className="card overflow-hidden" aria-label="Résultat">
-              <CardHeader title="Résultat" description="Pris en charge : le statut évolue dans l'historique." />
+              <CardHeader title="Résultat" description={
+                  created.length <= FOLLOWED ? "Le trajet de chaque message, en direct." : "Pris en charge : le statut évolue dans l'historique."
+                } />
               <ul className="divide-y px-4 text-sm">
                 {created.map((j) => (
-                  <li key={j.jobId} className="flex items-center justify-between gap-2 py-2">
-                    <span className="font-mono">{j.recipient}</span>
-                    <StatusBadge status={j.status} />
-                  </li>
+                  <SentRow key={j.jobId} job={j} follow={created.length <= FOLLOWED} />
                 ))}
               </ul>
               <div className="flex gap-2 border-t p-3">
@@ -425,6 +426,28 @@ export function SendPage() {
   );
 }
 
+
+/** Past this many, following each message costs more than it tells. */
+const FOLLOWED = 20;
+
+/** One message just submitted, followed until it is out. */
+function SentRow({ job, follow }: { job: Job; follow: boolean }) {
+  const poll = usePollInterval(3000);
+  const live = useQuery({
+    queryKey: ["job", job.jobId],
+    queryFn: () => api.getJob(job.jobId),
+    enabled: follow,
+    refetchInterval: (q) => (q.state.data && TERMINAL_STATUSES.includes(q.state.data.status) ? false : poll),
+  });
+  const status = live.data?.status ?? job.status;
+  return (
+    <li className="flex items-center gap-3 py-2">
+      <span className="min-w-0 flex-1 truncate font-mono">{job.recipient}</span>
+      {follow && <JobTrack status={status} />}
+      <StatusBadge status={status} />
+    </li>
+  );
+}
 
 function dedupe(list: string[]): string[] {
   return [...new Set(list)];

@@ -5,8 +5,10 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Activity, Device, Stats } from "../api/types";
 import { ActivityChart } from "../components/ActivityChart";
+import { Flights, QueueSlips, RollingFigure, useArrivals, useTraffic, type Flight } from "../components/RelayFlow";
 import { CardHeader, Empty, ErrorNote, PageHeader, SignalBars, StatusBadge } from "../components/common";
 import { formatRelative } from "../lib/format";
+import { batteryLow, blockerOf } from "../lib/readiness";
 import { usePollInterval } from "@/lib/live";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -32,6 +34,8 @@ export function OverviewPage() {
   const activity = useQuery({ queryKey: ["stats", "activity", window], queryFn: () => api.activity(window), refetchInterval: poll });
   const recent = useQuery({ queryKey: ["jobs", "recent"], queryFn: () => api.listJobs({ limit: 6 }), refetchInterval: poll });
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.listDevices, refetchInterval: poll });
+
+  const arrived = useArrivals(recent.data?.jobs.map((j) => j.jobId));
 
   const s = stats.data;
   const a = activity.data;
@@ -106,7 +110,7 @@ export function OverviewPage() {
           {!recent.data && !recent.error && <SkeletonRows rows={5} />}
           <ul className="divide-y">
             {recent.data?.jobs.map((j) => (
-              <li key={j.jobId}>
+              <li key={j.jobId} className={cn(arrived(j.jobId) && "row-arrive")}>
                 <Link to={`/history?job=${j.jobId}`} className="block px-4 py-2.5 transition-colors hover:bg-row-hover">
                   <div className="flex items-center gap-3">
                     <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{j.recipient || j.body}</span>
@@ -143,7 +147,7 @@ function fleetState(devices: Device[], queued: number): { title: string; detail:
   const connected = enabled.filter((d) => d.connected);
   const offline = enabled.length - connected.length;
   const aside = connected.filter((d) => d.circuit?.state === "open").length;
-  const low = connected.filter((d) => isLow(d)).length;
+  const low = connected.filter((d) => batteryLow(d)).length;
   const waiting = queued > 0 ? `${count(queued, "message attend", "messages attendent")}.` : "";
 
   if (enabled.length === 0) {
@@ -157,6 +161,14 @@ function fleetState(devices: Device[], queued: number): { title: string; detail:
     };
   }
   if (ready.length === 0) {
+    // One phone, one reason: say it outright, with what to do.
+    const only = connected.length === 1 && aside === 0 ? blockerOf(connected[0]!) : undefined;
+    if (only) {
+      return {
+        title: `Rien ne peut partir : ${only.short.charAt(0).toLowerCase()}${only.short.slice(1)}`,
+        detail: `${connected[0]!.label || "Votre téléphone"} est connecté. ${only.fix} ${waiting}`,
+      };
+    }
     return {
       title: "Rien ne peut partir : aucun téléphone prêt",
       detail:
@@ -184,15 +196,14 @@ function describeVolume(a: Activity, previous: string): string {
   return `${head}, ${Math.abs(change)} % de ${change > 0 ? "plus" : "moins"} que ${previous}.`;
 }
 
-const isLow = (d: Device) => !!d.health && d.health.batteryLevel < 15 && !d.health.isCharging;
-
 /** How many phones the board names before pointing to the fleet page. */
 const BOARD_PHONES = 5;
 
 /**
  * The way of a message: the queue, the phones that carry it, what came out.
  * The lines between are the state: solid when messages can pass, moving while
- * some are on their way, broken when nothing can.
+ * some are on their way, broken when nothing can. The messages that cross are
+ * the real ones, as they happen (see RelayFlow).
  */
 function RelayBoard({
   stats,
@@ -207,6 +218,7 @@ function RelayBoard({
   queued: number;
   period: string;
 }) {
+  const traffic = useTraffic();
   const ready = devices?.filter((d) => d.enabled && d.ready).length ?? 0;
   // Nothing is wrong before the first phone: the line is only not laid yet.
   const line = !devices || devices.length === 0 ? "idle" : ready === 0 ? "broken" : queued > 0 ? "moving" : "open";
@@ -219,13 +231,17 @@ function RelayBoard({
   return (
     <section
       aria-label="Trajet des messages"
-      className="card grid items-stretch p-4 sm:p-5 lg:grid-cols-[9.5rem_minmax(5rem,8rem)_minmax(0,1fr)_minmax(5rem,8rem)_12.5rem]"
+      className="card grid items-stretch p-4 sm:p-5 lg:grid-cols-[9.5rem_minmax(4.5rem,7rem)_minmax(0,1fr)_minmax(4.5rem,7rem)_10.5rem]"
     >
       <Stage title="En file">
         {stats ? (
-          <Link to="/history?status=pending" className="group flex items-center gap-4 lg:block">
-            <span className={cn("figure block text-4xl leading-none lg:text-5xl", queued > 0 && ready === 0 && "text-destructive")}>{queued}</span>
-            <span className="block text-[13px] text-muted-foreground lg:mt-2 group-hover:text-foreground">
+          <Link to="/history?status=pending" className="group flex items-center gap-4 lg:grid lg:grid-cols-[auto_1fr] lg:gap-x-3 lg:gap-y-2">
+            <RollingFigure
+              value={queued}
+              className={cn("figure text-4xl leading-none lg:text-5xl", queued > 0 && ready === 0 && "text-destructive")}
+            />
+            <QueueSlips count={queued} blocked={ready === 0} className="order-last ml-auto lg:order-none" />
+            <span className="block text-[13px] text-muted-foreground group-hover:text-foreground lg:col-span-2">
               {queued === 0
                 ? "Aucun message en attente"
                 : ready === 0
@@ -240,7 +256,7 @@ function RelayBoard({
         )}
       </Stage>
 
-      <Wire state={line} />
+      <Wire state={line} flights={traffic.out} onLand={(id) => traffic.land("out", id)} />
 
       <Stage title="Vos téléphones" action={devices && devices.length > 0 ? <TextLink to="/devices">Gérer</TextLink> : undefined}>
         {!phones && <Skeleton className="h-24" />}
@@ -259,7 +275,7 @@ function RelayBoard({
         )}
         <ul className="-my-2 divide-y">
           {phones?.slice(0, BOARD_PHONES).map((d) => (
-            <PhoneRow key={d.deviceId} device={d} />
+            <PhoneRow key={d.deviceId} device={d} carrying={traffic.carrying.has(d.deviceId)} />
           ))}
         </ul>
         {more > 0 && (
@@ -269,7 +285,7 @@ function RelayBoard({
         )}
       </Stage>
 
-      <Wire state={line} />
+      <Wire state={line} flights={traffic.back} onLand={(id) => traffic.land("back", id)} />
 
       <Stage title="Résultat">
         {activity && stats ? (
@@ -300,7 +316,7 @@ function RelayBoard({
 
 function Stage({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="@container min-w-0">
       <div className="mb-3 flex h-5 items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">{title}</h2>
         {action}
@@ -311,14 +327,22 @@ function Stage({ title, action, children }: { title: string; action?: ReactNode;
 }
 
 /** Between two stages, from station to station: across on a wide screen, down on a phone. */
-function Wire({ state }: { state: "idle" | "open" | "moving" | "broken" }) {
+function Wire({
+  state,
+  flights,
+  onLand,
+}: {
+  state: "idle" | "open" | "moving" | "broken";
+  flights: Flight[];
+  onLand: (id: number) => void;
+}) {
   const broken = state === "broken" || state === "idle";
   const station = cn("size-2 shrink-0 rounded-full border-2 border-current", !broken && "bg-current");
   return (
     <div
       aria-hidden
       className={cn(
-        "flex items-center max-lg:my-2 max-lg:h-8 max-lg:w-2 max-lg:flex-col lg:mt-11 lg:h-2 lg:px-4",
+        "flex items-center max-lg:my-2 max-lg:h-8 max-lg:w-2 max-lg:flex-col lg:mt-13 lg:h-2 lg:px-4",
         state === "broken" ? "text-destructive" : state === "idle" ? "text-input" : "text-primary",
       )}
     >
@@ -330,7 +354,9 @@ function Wire({ state }: { state: "idle" | "open" | "moving" | "broken" }) {
           <span className="flex-1 bg-current max-lg:w-0.5 lg:h-0.5" />
         </>
       ) : (
-        <span className={cn("flex-1 max-lg:w-0.5 max-lg:bg-current lg:h-0.5", state === "moving" ? "relay-flow" : "bg-current")} />
+        <span className={cn("relative flex-1 max-lg:w-0.5 max-lg:bg-current lg:h-0.5", state === "moving" ? "relay-flow" : "bg-current")}>
+          <Flights flights={flights} onLand={onLand} />
+        </span>
       )}
       <span className={station} />
     </div>
@@ -343,7 +369,7 @@ function Outcome({ to, dot, label, n }: { to: string; dot: string; label: string
       <Link to={to} className="-mx-1.5 flex items-center gap-2 rounded px-1.5 py-0.5 transition-colors hover:bg-row-hover">
         <span className={cn("size-2 rounded-full", dot)} aria-hidden />
         <span className="flex-1 text-muted-foreground">{label}</span>
-        <span className="font-medium tabular-nums">{n}</span>
+        <RollingFigure value={n} className="font-medium tabular-nums" />
       </Link>
     </li>
   );
@@ -354,29 +380,31 @@ function phoneState(d: Device): { text: string; dot: string } {
   if (d.circuit?.state === "open") return { text: "À l'écart après des échecs", dot: "bg-destructive" };
   if (d.circuit?.state === "trial" && d.connected) return { text: "À l'essai, un SMS à la fois", dot: "bg-warning" };
   if (d.ready) return { text: "Prêt", dot: "bg-success" };
-  if (d.connected) return { text: "Connecté, pas prêt", dot: "bg-warning" };
+  if (d.connected) return { text: blockerOf(d)?.short ?? "Connecté, pas prêt", dot: "bg-warning" };
   return { text: d.lastSeenAt ? `Hors ligne, vu ${formatRelative(d.lastSeenAt)}` : "Jamais connecté", dot: "bg-muted-foreground/40" };
 }
 
-function PhoneRow({ device: d }: { device: Device }) {
-  const { text, dot } = phoneState(d);
+function PhoneRow({ device: d, carrying }: { device: Device; carrying: boolean }) {
+  const state = phoneState(d);
+  const text = carrying ? "Envoie un message" : state.text;
   const cap = d.policy?.limits?.perHour;
   const used = d.usage?.lastHour ?? 0;
   const carriers = [...new Set((d.sims ?? []).map((sim) => sim.carrier || sim.displayName).filter(Boolean))].join(", ") || d.carrier;
-  const Battery = d.health?.isCharging ? BatteryCharging : isLow(d) ? BatteryLow : BatteryMedium;
+  const Battery = d.health?.isCharging ? BatteryCharging : batteryLow(d) ? BatteryLow : BatteryMedium;
   return (
     <li className={cn("flex items-center gap-3 py-2.5", !d.connected && "text-muted-foreground")}>
-      <span className={cn("size-2.5 shrink-0 rounded-full", dot)} aria-hidden />
+      <span className={cn("size-2.5 shrink-0 rounded-full", state.dot, carrying && "dot-carry text-success")} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{d.label || "Sans nom"}</p>
-        <p className="truncate text-[13px] text-muted-foreground">
+        {/* The state is what matters here: it wraps rather than being cut. */}
+        <p className="text-[13px] leading-snug text-muted-foreground">
           {text}
-          {carriers && d.connected ? `, ${carriers}` : ""}
+          {carriers && d.ready && !carrying ? `, ${carriers}` : ""}
         </p>
       </div>
       {d.connected && d.health && (
         <div className="flex shrink-0 items-center gap-3 text-[13px] text-muted-foreground tabular-nums">
-          <span className={cn("inline-flex items-center gap-1", isLow(d) && "font-medium text-destructive")} title="Batterie">
+          <span className={cn("inline-flex items-center gap-1", batteryLow(d) && "font-medium text-destructive")} title="Batterie">
             <Battery className="size-4" aria-hidden />
             {d.health.batteryLevel} %
           </span>
@@ -385,7 +413,7 @@ function PhoneRow({ device: d }: { device: Device }) {
       )}
       {d.connected && (
         <div
-          className="hidden w-24 shrink-0 text-right text-[13px] text-muted-foreground tabular-nums sm:block"
+          className="hidden w-24 shrink-0 text-right text-[13px] text-muted-foreground tabular-nums @md:block"
           title={cap ? `${used} SMS envoyés la dernière heure, sur ${cap} permis` : `${used} SMS envoyés la dernière heure`}
         >
           {used}

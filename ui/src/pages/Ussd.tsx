@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Hash, Loader2, Lock, Play, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { TERMINAL_STATUSES, type Job, type JobMode, type JobStatus, type UssdRequest } from "../api/types";
 import { CardHeader, Empty, ErrorNote, PageHeader, Pill, STATUS_TONE } from "../components/common";
+import { PAGE_SIZE, Pager, useCursorPages } from "../components/Pager";
 import { CopyButton } from "../components/CopyButton";
 import { curlFor } from "../lib/curl";
 import { formatDateTime, shortId } from "../lib/format";
@@ -283,7 +284,12 @@ function Screens({ job }: { job: Job }) {
 }
 
 function UssdHistory({ onOpen, deviceLabel }: { onOpen: (id: string) => void; deviceLabel: (id: string) => string }) {
-  const jobs = useQuery({ queryKey: ["jobs", "ussd"], queryFn: () => api.listJobs({ kind: "ussd", limit: 20 }) });
+  const pages = useCursorPages("ussd");
+  const jobs = useQuery({
+    queryKey: ["jobs", "ussd", pages.cursor],
+    queryFn: () => api.listJobs({ kind: "ussd", limit: PAGE_SIZE, cursor: pages.cursor }),
+    placeholderData: keepPreviousData,
+  });
   const rows = jobs.data?.jobs ?? [];
 
   return (
@@ -347,6 +353,14 @@ function UssdHistory({ onOpen, deviceLabel }: { onOpen: (id: string) => void; de
         </div>
         </>
       )}
+      <Pager
+        page={pages.page}
+        count={rows.length}
+        hasNext={!!jobs.data?.nextCursor}
+        prev={pages.prev}
+        next={() => pages.next(jobs.data?.nextCursor)}
+        busy={jobs.isPlaceholderData}
+      />
     </div>
   );
 }

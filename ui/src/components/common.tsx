@@ -46,7 +46,18 @@ const TONE_DOT: Record<Tone, string> = {
   neutral: "bg-muted-foreground/50",
 };
 
-export function Pill({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
+export function Pill({
+  tone,
+  children,
+  className,
+  dot,
+}: {
+  tone: Tone;
+  children: ReactNode;
+  className?: string;
+  /** Extra classes for the dot: a state still going on makes it move. */
+  dot?: string;
+}) {
   return (
     <span
       className={cn(
@@ -55,14 +66,22 @@ export function Pill({ tone, children, className }: { tone: Tone; children: Reac
         className,
       )}
     >
-      <span className={cn("size-1.5 rounded-full", TONE_DOT[tone])} aria-hidden />
+      <span className={cn("size-1.5 rounded-full", TONE_DOT[tone], dot)} aria-hidden />
       {children}
     </span>
   );
 }
 
 export function StatusBadge({ status }: { status: JobStatus }) {
-  return <Pill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>;
+  return (
+    <Pill
+      tone={STATUS_TONE[status]}
+      dot={status === "pending" ? "dot-wait" : status === "assigned" ? "dot-carry text-info" : undefined}
+      className="transition-colors duration-500"
+    >
+      {STATUS_LABEL[status]}
+    </Pill>
+  );
 }
 
 export function Dot({ on, label }: { on: boolean; label: string }) {
